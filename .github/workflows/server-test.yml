@@ -11,6 +11,11 @@ on:
       - 'ONBOARDING*.md'
       # The dashboard-data contract test (server/test/dashboard-contract.test.js) loads the frontend that reads it.
       - 'docs/app-*.js'
+      # The container image (server/test/container.test.js checks the files; the last step builds it).
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'compose.yaml'
+      - 'deploy/**'
 
 permissions:
   contents: read
@@ -51,3 +56,6 @@ jobs:
       - run: npm test --prefix server
         env:
           TEST_DATABASE_URL: postgres://shipscope_app:shipscope_app@localhost:5432/postgres
+      # The image builds from this commit (Dockerfile, compose.yaml); nothing is pushed anywhere.
+      - name: Build the container image
+        run: docker build --tag shipscope:ci .

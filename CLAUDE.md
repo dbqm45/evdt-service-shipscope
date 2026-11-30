@@ -121,6 +121,10 @@ Deployed to Render per `context/foundation/infrastructure.md`: `render.yaml` bui
 Background Worker from the repo root (`npm ci --prefix server`, `node server/web.js`), not `rootDir: server`, which
 would hide `docs/` from the Web Service. Migrations (`server/migrations/001`–`052`, applied by the hand-rolled
 `lib/migrate.js`) run as each service's `preDeployCommand` under an advisory lock (`test/render-blueprint.test.js`).
+Outside Render: `Dockerfile` (one image, `server/web.js` by default, `server/worker.js` for the worker) and
+`compose.yaml` (Postgres with the non-superuser `shipscope_app` from `deploy/postgres-init.sql`, a one-shot
+`migrate`, `web` on `127.0.0.1` only, `worker`; `SECRETS_PRIVATE_KEY` only in the worker's `.env.worker`), kept in
+step with `render.yaml` by `server/test/container.test.js`; server/README.md "Running with Docker Compose".
 Dependencies, all in `server/package.json`: `pg`, `fastify`, `@fastify/cookie`. Fastify runs with
 `removeAdditional: false, coerceTypes: false`: unknown fields and wrong types are a 400, never silently fixed.
 

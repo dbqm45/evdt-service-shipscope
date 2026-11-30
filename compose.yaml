@@ -1,0 +1,73 @@
+# ShipScope on one machine with Docker Compose: Postgres, migrations, the web service and the worker, from one image
+# (Dockerfile). The same processes as render.yaml, for any host that runs containers. Put a TLS proxy in front of
+# the web port (the suite's Caddy, or any other); PUBLIC_BASE_URL is that public https address.
+#
+#   cp deploy/compose.env.example .env                 # then fill it in; never committed
+#   cp deploy/compose.worker.env.example .env.worker   # the worker's private key, only with SECRETS_PUBLIC_KEY
+#   docker compose up -d --build
+#
+# server/README.md, "Running with Docker Compose"; server/test/container.test.js checks this file against the code.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      SHIPSCOPE_DB_PASSWORD: ${SHIPSCOPE_DB_PASSWORD:?set SHIPSCOPE_DB_PASSWORD in .env}
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ./deploy/postgres-init.sql:/docker-entrypoint-initdb.d/10-shipscope.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d shipscope"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Forward-only migrations before the new code runs (render.yaml's preDeployCommand); lib/migrate.js holds an
+  # advisory lock. A failed migration stops here and web/worker keep their previous containers.
+  migrate:
+    build: .
+    image: shipscope:${SHIPSCOPE_IMAGE_TAG:-local}
+    environment: &database
+      DATABASE_URL: postgres://shipscope_app:${SHIPSCOPE_DB_PASSWORD}@db:5432/shipscope
+      DATABASE_SSL: "false"
+    command: ["node", "server/scripts/migrate.js"]
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    image: shipscope:${SHIPSCOPE_IMAGE_TAG:-local}
+    restart: unless-stopped
+    env_file: .env
+    environment: *database
+    # Only on the machine itself: the TLS proxy in front is the public address.
+    ports:
+      - "127.0.0.1:${SHIPSCOPE_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/health > /dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    image: shipscope:${SHIPSCOPE_IMAGE_TAG:-local}
+    restart: unless-stopped
+    # The worker alone also reads .env.worker: SECRETS_PRIVATE_KEY(_PREVIOUS), which the web service must never have
+    # (server/README.md, "Customer tokens only the worker can read").
+    env_file:
+      - .env
+      - path: .env.worker
+        required: false
+    environment: *database
+    command: ["node", "server/worker.js"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  db:
