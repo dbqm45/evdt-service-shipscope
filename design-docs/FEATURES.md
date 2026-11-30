@@ -43,13 +43,6 @@ after a reload. One Server-Sent Events channel (`GET /api/tenants/:id/events`) t
 followed by a re-fetch of that slice, would make it live. A long-lived connection per open tab; check it against
 Render's limits before building.
 
-## Audit trail of changes
-
-In the original file-based model every data change was a git commit, so `git log` was a free audit log. The server
-has history only for flag values (`flag_value_history`);
-settings changes (repos tracked, boards, roles, flag links, deletion) leave no trace of who did what. A small
-`audit_events` table written next to each admin action would close that.
-
 ## CI health per component (Sonar / Checkmarx / ESLint / Orca)
 
 A three-state indicator per component — green (all checks clean), yellow (something skipped, disabled or not run
