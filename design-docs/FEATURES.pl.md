@@ -46,13 +46,6 @@ dopiero po odświeżeniu. Jeden kanał Server-Sent Events (`GET /api/tenants/:id
 zmieniło” i ponownym pobraniem tego wycinka zrobiłby to na żywo. Jedno długie połączenie na otwartą kartę;
 przed budową sprawdzić limity Rendera.
 
-## Ślad audytowy zmian
-
-W pierwotnym modelu plikowym każda zmiana danych była commitem, więc `git log` był darmowym dziennikiem. Serwer ma
-historię tylko dla wartości flag (`flag_value_history`);
-zmiany ustawień (śledzone repo, tablice, role, powiązania flag, usunięcie) nie zostawiają śladu, kto co zrobił.
-Domknęłaby to mała tabela `audit_events` zapisywana przy każdej akcji admina.
-
 ## Stan CI per komponent (Sonar / Checkmarx / ESLint / Orca)
 
 Wskaźnik trójstanowy per komponent — zielony (wszystkie sprawdzenia czyste), żółty (coś pominięte, wyłączone
