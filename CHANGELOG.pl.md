@@ -7,6 +7,12 @@ dashboard, nie publikowany pakiet), dlatego wpisy są pogrupowane według dat. I
 ShipScope, znajdują się w `README.pl.md`, pełne techniczne odniesienie w `CLAUDE.md` (po angielsku), a
 wyjaśnienie sposobu liczenia poszczególnych wartości/badge'y w `FAQ.pl.md`.
 
+## [0.2.74] - 2026-11-30
+
+### Nowe
+
+- **SHP:** run the server from a container image with Docker Compose (#142)
+
 ## [0.2.73] - 2026-11-25
 
 ### Nowe

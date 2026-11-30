@@ -7,6 +7,12 @@ dashboard, not a published package), so entries are grouped by date instead. See
 ShipScope is, `CLAUDE.md` for the technical reference, and `FAQ.md` for how specific numbers/badges are
 calculated.
 
+## [0.2.74] - 2026-11-30
+
+### Added
+
+- **SHP:** run the server from a container image with Docker Compose (#142)
+
 ## [0.2.73] - 2026-11-25
 
 ### Added
