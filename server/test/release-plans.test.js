@@ -1,6 +1,6 @@
-// Release plans from a repo (G1.3 repo mode; pinned pdi contract 0.14.0): docs/project/changes/<CHG>/release.yaml, read with
+// Release plans from a repo (G1.3 repo mode; pinned pdi contract 0.27.0): docs/project/changes/<CHG>/release.yaml, read with
 // the work items (lib/work-items.js), validated by a pinned copy of the contract's schema
-// (schemas/release-plan.v0.14.0.schema.json, lib/json-schema-lite.js), kept in release_plans (migration 038, RLS).
+// (schemas/release-plan.v0.27.0.schema.json, lib/json-schema-lite.js), kept in release_plans (migration 038, RLS).
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -9,7 +9,7 @@ const { validate, KNOWN_KEYWORDS } = require('../lib/json-schema-lite');
 const { parseDocumentFile, FlagFileError } = require('../lib/flag-file-parser');
 const { checkReleasePlan } = require('../lib/work-items-model');
 
-const SCHEMA = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'schemas', 'release-plan.v0.14.0.schema.json'), 'utf8'));
+const SCHEMA = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'schemas', 'release-plan.v0.27.0.schema.json'), 'utf8'));
 const EXAMPLE = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'release-plan.example.json'), 'utf8'));
 // The contract's example of a plan for an AI product: `targets` with evaluation thresholds (contract 0.11.0 and later).
 const AI_EXAMPLE = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'release-plan-ai.example.json'), 'utf8'));
@@ -34,8 +34,8 @@ flags:
       - { stage: "100%" }
 `;
 
-test('the pinned schema is the contract\'s 0.14.0 copy and the validator knows every keyword it uses', () => {
-    assert.match(SCHEMA.title, /kontrakt 0\.14\.0/);
+test('the pinned schema is the contract\'s 0.27.0 copy and the validator knows every keyword it uses', () => {
+    assert.match(SCHEMA.title, /kontrakt suity 0\.27\.0/);
     const unknown = new Set();
     const walk = (schema) => {
         for (const [k, v] of Object.entries(schema)) {
