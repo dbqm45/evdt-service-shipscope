@@ -551,6 +551,33 @@ Postgres database. Step-by-step setup (in Polish): `SETUP.pl.md`, section 6.
 - **Health**: `GET /health` (Render's health check, also reports the version), `GET /health/db` and
   `GET /health/worker` (below).
 
+### Running with Docker Compose
+
+The same processes for any host that runs containers (one machine, a cloud VM, or as the base for a managed
+container service): `Dockerfile` at the repo root builds one image for both (`node server/web.js` by default,
+`node server/worker.js` for the worker), and `compose.yaml` runs Postgres, the migrations once, the web service and
+the worker.
+
+```bash
+cp deploy/compose.env.example .env                 # fill in; never committed
+cp deploy/compose.worker.env.example .env.worker   # SECRETS_PRIVATE_KEY, only with SECRETS_PUBLIC_KEY in .env
+docker compose up -d --build
+```
+
+- **Row-Level Security**: `deploy/postgres-init.sql` creates the app's own non-superuser role `shipscope_app`
+  (password `SHIPSCOPE_DB_PASSWORD`) that owns the `shipscope` database, as on Render and in `npm run dev`; the
+  superuser (`POSTGRES_PASSWORD`) stays inside the database container.
+- **Migrations**: the one-shot `migrate` service runs `server/scripts/migrate.js` before `web` and `worker` start
+  (render.yaml's `preDeployCommand`); a failed migration stops there. `docker compose up -d` again applies only new
+  files.
+- **Secrets**: `.env` is read by both services; `.env.worker` (the private sealing key) only by the worker, so the
+  web service cannot read customers' endpoint tokens back (below). `migrate` gets only `DATABASE_URL`.
+- **Network**: the web port is published on `127.0.0.1` only (`SHIPSCOPE_PORT`, default 3000); a TLS proxy in front
+  is the public address, and `PUBLIC_BASE_URL` is that https URL.
+- `server/test/container.test.js` checks the image and compose file against `render.yaml` and the code;
+  `server-test.yml` builds the image on every PR that touches them. Backups are the host's job (`KOPIE.pl.md`
+  describes Render's; on one machine a daily `pg_dump` of `shipscope` off the machine).
+
 ## Rotating TOKEN_ENCRYPTION_KEY
 
 The operator's guide to every key (what it protects, first setup, rotation, troubleshooting) is

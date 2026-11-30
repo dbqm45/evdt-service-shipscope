@@ -1,0 +1,16 @@
+# The image takes only server/, adapters/flags/*.js and docs/*.{html,css,js,svg} (Dockerfile); everything else stays
+# out of the build context, secrets above all.
+**/node_modules
+**/.env
+**/.env.*
+**/*.pem
+.git
+.github
+.claude
+server/test
+test
+design-docs
+context
+docs/data
+docs/project
+tmp
