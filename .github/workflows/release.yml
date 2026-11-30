@@ -173,7 +173,7 @@ jobs:
           docker run -d --name smoke --network host -e DATABASE_URL="$db" -e DATABASE_SSL=false \
             -e GITHUB_APP_CLIENT_ID=smoke -e GITHUB_APP_CLIENT_SECRET=smoke -e PUBLIC_BASE_URL=https://smoke.invalid \
             shipscope:candidate
-          for i in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             curl -fsS http://127.0.0.1:3000/health && exit 0
             sleep 2
           done
