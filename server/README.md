@@ -575,7 +575,11 @@ docker compose up -d --build
 - **Network**: the web port is published on `127.0.0.1` only (`SHIPSCOPE_PORT`, default 3000); a TLS proxy in front
   is the public address, and `PUBLIC_BASE_URL` is that https URL.
 - `server/test/container.test.js` checks the image and compose file against `render.yaml` and the code;
-  `server-test.yml` builds the image on every PR that touches them. Backups are the host's job (`KOPIE.pl.md`
+  `server-test.yml` builds the image on every PR that touches them.
+- **Published image**: after `verify` passes on main, the Release workflow's `image` job builds it once, runs a smoke
+  test (migrations and `/health` against a real Postgres) and pushes `ghcr.io/dbqm45/evdt-service-shipscope` as
+  `:latest`, `:sha-<commit>` and, for a new version, `:X.Y.Z`. A host pulls it instead of building
+  (`dbqm45/di-deploy`). Backups are the host's job (`KOPIE.pl.md`
   describes Render's; on one machine a daily `pg_dump` of `shipscope` off the machine).
 
 ## Rotating TOKEN_ENCRYPTION_KEY
