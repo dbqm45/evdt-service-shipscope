@@ -2,18 +2,26 @@
 // authorization code flow with PKCE against dbqm45/di-identity (Keycloak, realm `suite`, client `di-release`), beside
 // GitHub's. The ID token is checked here, as lib/github-oidc.js checks GitHub's: RS256 only, a key from the issuer's
 // JWKS (never one the token names itself), `iss`, `aud`, `azp`, `exp` and `nonce`. It carries no e-mail (DI3).
+// The `organization` claim (asked for with the scope `organization:*`) is a list of aliases with today's realm and,
+// once the realm gives roles per organization (dbqm45/di-identity docs/plan-role-per-organizacja.md), an object keyed
+// by alias whose `resource_access.<client>.roles` are the person's roles in that organization; both are read.
 const crypto = require('crypto');
 
 const CLOCK_SKEW_SECONDS = 60;
 const TIMEOUT_MS = 5000;
 const DISCOVERY_TTL_MS = 60 * 60 * 1000;
 const SEGMENT = /^[A-Za-z0-9_-]+$/;
+// The aliases a workspace can be linked to (routes/tenants.js); anything else in the claim is ignored.
+const ALIAS = /^[a-z0-9][a-z0-9._-]{0,62}$/;
+const SCOPE = 'openid profile organization:*';
 
 /** The identity service refused the sign-in, or answered something this client does not accept (502). */
 class SuiteSignInError extends Error {}
 
 const random = () => crypto.randomBytes(32).toString('base64url');
 const strings = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : typeof v === 'string' ? [v] : []);
+const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+const clientRoles = (access, clientId) => (isObject(access) && Object.hasOwn(access, clientId) && isObject(access[clientId]) ? strings(access[clientId].roles) : []);
 const sameText = (a, b) => typeof a === 'string' && typeof b === 'string' && a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 const decode = (segment) => {
@@ -29,13 +37,33 @@ const decode = (segment) => {
 };
 
 /**
+ * Reads the `organization` claim in either shape: a list (or one string) of aliases, or an object keyed by alias whose
+ * values may carry `resource_access.<clientId>.roles`. Aliases that do not look like one are dropped.
+ *
+ * @param {unknown} claim
+ * @param {string} clientId
+ * @returns {{ organizations: string[], organizationRoles: Map<string, string[]> }} `organizationRoles` has only the
+ *   organizations that give this client at least one role
+ */
+function readOrganizations(claim, clientId) {
+    const organizationRoles = new Map();
+    if (!isObject(claim)) return { organizations: [...new Set(strings(claim).filter((a) => ALIAS.test(a)))], organizationRoles };
+    const organizations = Object.keys(claim).filter((a) => ALIAS.test(a));
+    for (const alias of organizations) {
+        const roles = isObject(claim[alias]) ? clientRoles(claim[alias].resource_access, clientId) : [];
+        if (roles.length) organizationRoles.set(alias, roles);
+    }
+    return { organizations, organizationRoles };
+}
+
+/**
  * A client for one identity service.
  *
  * @param {{ issuer: string, clientId: string, clientSecret: string, redirectUri: string, fetch?: typeof fetch, now?: () => number }} input
  *   `now` in ms
  * @returns {{
  *   start: () => Promise<{ url: string, checks: { state: string, nonce: string, verifier: string } }>,
- *   finish: (input: { code: string, checks: { nonce: string, verifier: string } }) => Promise<{ sub: string, name: string, organizations: string[], roles: string[] }>,
+ *   finish: (input: { code: string, checks: { nonce: string, verifier: string } }) => Promise<{ sub: string, name: string, organizations: string[], organizationRoles: Map<string, string[]>, roles: string[] }>,
  * }}
  */
 function createSuiteClient({ issuer, clientId, clientSecret, redirectUri, fetch: fetchImpl = fetch, now = Date.now }) {
@@ -63,7 +91,7 @@ function createSuiteClient({ issuer, clientId, clientSecret, redirectUri, fetch:
         url.search = new URLSearchParams({
             client_id: clientId,
             response_type: 'code',
-            scope: 'openid profile',
+            scope: SCOPE,
             redirect_uri: redirectUri,
             state: checks.state,
             nonce: checks.nonce,
@@ -104,17 +132,17 @@ function createSuiteClient({ issuer, clientId, clientSecret, redirectUri, fetch:
         if (typeof c.exp !== 'number' || c.exp + CLOCK_SKEW_SECONDS < seconds) throw new SuiteSignInError('the ID token has expired');
         if (!sameText(c.nonce, checks.nonce)) throw new SuiteSignInError('the ID token answers another sign-in');
         if (typeof c.sub !== 'string' || !c.sub || c.sub.length > 200) throw new SuiteSignInError('the ID token names no person');
-        const access = c.resource_access && typeof c.resource_access === 'object' ? c.resource_access[clientId] : null;
         const name = [c.name, c.preferred_username].find((v) => typeof v === 'string' && v.trim()) || c.sub;
         return {
             sub: c.sub,
             name: name.trim().slice(0, 200),
-            organizations: strings(c.organization),
-            roles: strings(access && access.roles),
+            ...readOrganizations(c.organization, clientId),
+            // The realm-wide roles: the only ones today, and the fallback while the realm moves to roles per organization.
+            roles: clientRoles(c.resource_access, clientId),
         };
     }
 
     return { start, finish };
 }
 
-module.exports = { createSuiteClient, SuiteSignInError };
+module.exports = { createSuiteClient, readOrganizations, SuiteSignInError, SCOPE };

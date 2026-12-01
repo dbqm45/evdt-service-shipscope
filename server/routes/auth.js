@@ -5,7 +5,7 @@ const { upsertUser, listTenantsForUser } = require('../lib/tenants');
 const { getInstallation, userCanAccessInstallation } = require('../lib/github-app');
 const { linkInstallation } = require('../lib/github-connections');
 const { createSuiteClient, SuiteSignInError } = require('../lib/suite-oidc');
-const { suiteRole, upsertSuiteUser, syncSuiteMemberships, refusedBySuiteOnly, SuiteOnlyAccessError } = require('../lib/suite-members');
+const { upsertSuiteUser, syncSuiteMemberships, refusedBySuiteOnly, SuiteOnlyAccessError } = require('../lib/suite-members');
 
 const STATE_COOKIE = 'oauth_state';
 const RETURN_TO_COOKIE = 'oauth_return_to';
@@ -107,7 +107,8 @@ function registerAuthRoutes(app, ctx) {
             }
             const user = await upsertSuiteUser(pool, { sub: person.sub, name: person.name });
             const changes = await syncSuiteMemberships(pool, {
-                userId: user.id, displayName: user.displayName, organizations: person.organizations, role: suiteRole(person.roles),
+                userId: user.id, displayName: user.displayName,
+                organizations: person.organizations, organizationRoles: person.organizationRoles, roles: person.roles,
             });
             for (const { tenantId, change } of changes) {
                 if (change === 'kept_last_admin') request.log.warn({ tenantId, userId: user.id }, 'the suite would lower the last admin; kept as admin');

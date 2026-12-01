@@ -18,6 +18,19 @@ const person = (roles, organization = ['acme'], sub = `00000000-0000-4000-8000-0
     resource_access: { account: { roles: ['view-profile'] }, 'di-release': { roles }, 'di-release-control': { roles: ['admin'] } },
 });
 
+/**
+ * A person as the realm describes them once it gives roles per organization: `organization` is an object keyed by
+ * alias (`{ acme: ['admin'], globex: [] }` → `{ acme: { resource_access: { 'di-release': { roles } }, groups }, globex: { groups } }`)
+ * and the top-level `resource_access` has no di-release roles.
+ */
+const orgPerson = (rolesByOrganization, sub = `00000000-0000-4000-8000-00000000000${++subSeq}`) => ({
+    sub, name: `Person ${sub.slice(-2)}`, preferred_username: `person.${sub.slice(-2)}`,
+    organization: Object.fromEntries(Object.entries(rolesByOrganization).map(([alias, roles]) => [alias, roles.length
+        ? { resource_access: { 'di-release': { roles } }, groups: roles.map((r) => `/di-release/${r}`) }
+        : { groups: [] }])),
+    resource_access: { account: { roles: ['view-profile'] } },
+});
+
 /** Fake identity service; `fallback` answers every other URL (GitHub in the app's tests). */
 function fakeSuite(fallback = async () => new Response('not found', { status: 404 })) {
     const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -65,4 +78,4 @@ async function suiteSignIn(app, fake) {
     return { start, back, sid: sid && sid.value };
 }
 
-module.exports = { ISSUER, SUITE, b64, jwt, person, fakeSuite, suiteSignIn };
+module.exports = { ISSUER, SUITE, b64, jwt, person, orgPerson, fakeSuite, suiteSignIn };
