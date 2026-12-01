@@ -12,23 +12,31 @@ const jwt = (key, claims) => {
 };
 
 let subSeq = 0;
-/** A person of the suite as the realm describes them in the di-release ID token. */
-const person = (roles, organization = ['acme'], sub = `00000000-0000-4000-8000-00000000000${++subSeq}`) => ({
-    sub, name: `Person ${sub.slice(-2)}`, preferred_username: `person.${sub.slice(-2)}`, organization,
-    resource_access: { account: { roles: ['view-profile'] }, 'di-release': { roles }, 'di-release-control': { roles: ['admin'] } },
-});
+const nextSub = () => `00000000-0000-4000-8000-00000000000${++subSeq}`;
 
 /**
- * A person as the realm describes them once it gives roles per organization: `organization` is an object keyed by
- * alias (`{ acme: ['admin'], globex: [] }` → `{ acme: { resource_access: { 'di-release': { roles } }, groups }, globex: { groups } }`)
+ * A person as the realm describes them in the di-release ID token, with roles per organization: `organization` is an
+ * object keyed by alias (`{ acme: ['admin'], globex: [] }` → `{ acme: { resource_access: { 'di-release': { roles } }, groups }, globex: { groups } }`)
  * and the top-level `resource_access` has no di-release roles.
  */
-const orgPerson = (rolesByOrganization, sub = `00000000-0000-4000-8000-00000000000${++subSeq}`) => ({
+const orgPerson = (rolesByOrganization, sub = nextSub()) => ({
     sub, name: `Person ${sub.slice(-2)}`, preferred_username: `person.${sub.slice(-2)}`,
     organization: Object.fromEntries(Object.entries(rolesByOrganization).map(([alias, roles]) => [alias, roles.length
         ? { resource_access: { 'di-release': { roles } }, groups: roles.map((r) => `/di-release/${r}`) }
         : { groups: [] }])),
     resource_access: { account: { roles: ['view-profile'] } },
+});
+
+/** A person with the same di-release roles in each of `organization` (roles per organization). */
+const person = (roles, organization = ['acme'], sub = nextSub()) => orgPerson(Object.fromEntries(organization.map((alias) => [alias, roles])), sub);
+
+/**
+ * A person as the realm described them before roles per organization: a list of aliases and realm-wide di-release roles
+ * in the top-level `resource_access`, which ShipScope no longer reads.
+ */
+const realmPerson = (roles, organization = ['acme'], sub = nextSub()) => ({
+    sub, name: `Person ${sub.slice(-2)}`, preferred_username: `person.${sub.slice(-2)}`, organization,
+    resource_access: { account: { roles: ['view-profile'] }, 'di-release': { roles }, 'di-release-control': { roles: ['admin'] } },
 });
 
 /** Fake identity service; `fallback` answers every other URL (GitHub in the app's tests). */
@@ -78,4 +86,4 @@ async function suiteSignIn(app, fake) {
     return { start, back, sid: sid && sid.value };
 }
 
-module.exports = { ISSUER, SUITE, b64, jwt, person, orgPerson, fakeSuite, suiteSignIn };
+module.exports = { ISSUER, SUITE, b64, jwt, person, orgPerson, realmPerson, fakeSuite, suiteSignIn };

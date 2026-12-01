@@ -2,9 +2,10 @@
 // authorization code flow with PKCE against dbqm45/di-identity (Keycloak, realm `suite`, client `di-release`), beside
 // GitHub's. The ID token is checked here, as lib/github-oidc.js checks GitHub's: RS256 only, a key from the issuer's
 // JWKS (never one the token names itself), `iss`, `aud`, `azp`, `exp` and `nonce`. It carries no e-mail (DI3).
-// The `organization` claim (asked for with the scope `organization:*`) is a list of aliases with today's realm and,
-// once the realm gives roles per organization (dbqm45/di-identity docs/plan-role-per-organizacja.md), an object keyed
-// by alias whose `resource_access.<client>.roles` are the person's roles in that organization; both are read.
+// The `organization` claim (asked for with the scope `organization:*`) is an object keyed by alias whose
+// `resource_access.<client>.roles` are the person's roles in that organization (dbqm45/di-identity
+// docs/plan-role-per-organizacja.md); a plain list of aliases is still read, but gives no role. The top-level
+// `resource_access` (realm-wide roles) is not read.
 const crypto = require('crypto');
 
 const CLOCK_SKEW_SECONDS = 60;
@@ -63,7 +64,7 @@ function readOrganizations(claim, clientId) {
  *   `now` in ms
  * @returns {{
  *   start: () => Promise<{ url: string, checks: { state: string, nonce: string, verifier: string } }>,
- *   finish: (input: { code: string, checks: { nonce: string, verifier: string } }) => Promise<{ sub: string, name: string, organizations: string[], organizationRoles: Map<string, string[]>, roles: string[] }>,
+ *   finish: (input: { code: string, checks: { nonce: string, verifier: string } }) => Promise<{ sub: string, name: string, organizations: string[], organizationRoles: Map<string, string[]> }>,
  * }}
  */
 function createSuiteClient({ issuer, clientId, clientSecret, redirectUri, fetch: fetchImpl = fetch, now = Date.now }) {
@@ -137,8 +138,6 @@ function createSuiteClient({ issuer, clientId, clientSecret, redirectUri, fetch:
             sub: c.sub,
             name: name.trim().slice(0, 200),
             ...readOrganizations(c.organization, clientId),
-            // The realm-wide roles: the only ones today, and the fallback while the realm moves to roles per organization.
-            roles: clientRoles(c.resource_access, clientId),
         };
     }
 
