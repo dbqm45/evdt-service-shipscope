@@ -32,8 +32,3 @@ ostrzeżenie z nazwą flagi i skutkiem. Nie odmawiają startu i nie zmieniają p
 Zostaje: ostrzeżenie nie przywraca limitu. Nie ustawiać flagi sterty w `NODE_OPTIONS` na Renderze; gdyby była
 potrzebna, parser musiałby czytać pliki w osobnym procesie (`child_process` z własnym `--max-old-space-size`), nie w
 wątku.
-
-## Tryb jasny nie pokrywa wszystkich kolorów
-
-Przy ostatnim przeglądzie tryb jasny obejmował ok. 36 z ~91 zahardkodowanych kolorów w `docs/style.css`.
-Obejrzeć wszystkie widoki w trybie jasnym i uzupełnić brakujące zmienne.
