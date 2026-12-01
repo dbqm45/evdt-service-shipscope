@@ -176,15 +176,16 @@ flag in `NODE_OPTIONS` or argv replaces it) and log one warning naming the flag 
   with `SUITE_ISSUER`/`SUITE_CLIENT_SECRET` (`loadSuiteConfig()`), the suite's identity service (design-docs/SUITE-LOGIN-PLAN.pl.md,
   ADR 17 in dbqm45/pdi): `lib/suite-oidc.js` (code flow with PKCE, state/nonce/verifier in the `suite_state` cookie, ID
   token RS256 with the issuer's JWKS, `iss`/`aud`/`azp`/`exp`/`nonce`; scope `openid profile organization:*`; the
-  `organization` claim read by `readOrganizations()` as a list of aliases or an object keyed by alias with each
-  organization's `resource_access['di-release'].roles`), a person is a user of their own (migration
+  `organization` claim read by `readOrganizations()` as an object keyed by alias with each organization's
+  `resource_access['di-release'].roles`, or a list of aliases without roles; the top-level `resource_access` is not
+  read), a person is a user of their own (migration
   `051`: `users.suite_sub`/`display_name`, GitHub fields null, no e-mail; shown names are
   `COALESCE(github_login, display_name)`, still called `githubLogin`), and `lib/suite-members.js`
   `syncSuiteMemberships()` sets their memberships at each sign-in in the workspaces an admin linked
   (`tenants.suite_organization`, unique, `PUT …/settings { suiteOrganization }`, audited `suite_organization_changed`):
-  `suiteRole()` `admin` → admin, `editor`/`viewer` → member, none or another organization → removed, from the roles
-  of that workspace's organization when the token has them, else the realm-wide ones (`suiteRoleIn()`; plan
-  `docs/plan-role-per-organizacja.md` in dbqm45/di-identity) (memberships in
+  `suiteRole()` `admin` → admin, `editor`/`viewer` → member, none or another organization → removed, only from the
+  roles of that workspace's organization (`suiteRoleIn()`; plan `docs/plan-role-per-organizacja.md` in
+  dbqm45/di-identity, step 6) (memberships in
   unlinked workspaces stay), never lowering or removing the last admin. An admin signed in through the suite may turn on `suiteOnly` (step 3,
   migration `052`, `tenants.suite_only`, only with a linked organization, audited `suite_only_changed`; unlinking while on
   is a 409): a `preValidation` hook in `web.js` then refuses a GitHub session (`403`, `refusedBySuiteOnly()` in

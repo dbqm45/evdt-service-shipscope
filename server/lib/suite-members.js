@@ -18,17 +18,16 @@ function suiteRole(roles) {
 }
 
 /**
- * The role a person gets in the workspace linked to `organization`: none unless the token names the organization;
- * else from the roles the token gives in that very organization when it has some (roles per organization), else,
- * while the realm still gives roles realm-wide, from those. Roles of another organization never count.
+ * The role a person gets in the workspace linked to `organization`: only from the roles the token gives in that very
+ * organization (dbqm45/di-identity docs/plan-role-per-organizacja.md, step 6). None when the token does not name the
+ * organization or gives no role there; roles of another organization and realm-wide roles never count.
  *
- * @param {{ organization: string, organizations: string[], organizationRoles?: Map<string, string[]>, roles: string[] }} input
+ * @param {{ organization: string, organizations: string[], organizationRoles?: Map<string, string[]> }} input
  * @returns {'admin'|'member'|null}
  */
-function suiteRoleIn({ organization, organizations, organizationRoles = new Map(), roles }) {
+function suiteRoleIn({ organization, organizations, organizationRoles = new Map() }) {
     if (!organizations.includes(organization)) return null;
-    const own = organizationRoles.get(organization);
-    return suiteRole(own && own.length ? own : roles);
+    return suiteRole(organizationRoles.get(organization) || []);
 }
 
 /**
@@ -55,10 +54,10 @@ async function upsertSuiteUser(pool, { sub, name }) {
  * workspace is never removed or lowered: they stay, and the caller is told.
  *
  * @param {import('pg').Pool} pool
- * @param {{ userId: string, displayName: string, organizations: string[], organizationRoles?: Map<string, string[]>, roles: string[] }} input
+ * @param {{ userId: string, displayName: string, organizations: string[], organizationRoles?: Map<string, string[]> }} input
  * @returns {Promise<Array<{ tenantId: string, change: 'joined'|'role_changed'|'removed'|'kept_last_admin' }>>}
  */
-async function syncSuiteMemberships(pool, { userId, displayName, organizations, organizationRoles = new Map(), roles }) {
+async function syncSuiteMemberships(pool, { userId, displayName, organizations, organizationRoles = new Map() }) {
     const { rows: named } = await pool.query(
         'SELECT id, suite_organization FROM tenants WHERE suite_organization = ANY($1::text[])',
         [organizations]
@@ -71,7 +70,7 @@ async function syncSuiteMemberships(pool, { userId, displayName, organizations, 
     const tenants = new Map([...named, ...current].map((t) => [t.id, t.suite_organization]));
     const changes = [];
     for (const [tenantId, organization] of tenants) {
-        const want = suiteRoleIn({ organization, organizations, organizationRoles, roles });
+        const want = suiteRoleIn({ organization, organizations, organizationRoles });
         const change = await withScope(pool, { tenantId }, async (client) => {
             // Lock the tenant's admin rows, as removeMember() does, so the last-admin check holds under concurrency.
             const { rows: admins } = await client.query(

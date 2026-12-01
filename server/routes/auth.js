@@ -108,7 +108,7 @@ function registerAuthRoutes(app, ctx) {
             const user = await upsertSuiteUser(pool, { sub: person.sub, name: person.name });
             const changes = await syncSuiteMemberships(pool, {
                 userId: user.id, displayName: user.displayName,
-                organizations: person.organizations, organizationRoles: person.organizationRoles, roles: person.roles,
+                organizations: person.organizations, organizationRoles: person.organizationRoles,
             });
             for (const { tenantId, change } of changes) {
                 if (change === 'kept_last_admin') request.log.warn({ tenantId, userId: user.id }, 'the suite would lower the last admin; kept as admin');

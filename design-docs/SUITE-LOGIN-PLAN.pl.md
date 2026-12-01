@@ -118,6 +118,12 @@ przejściu na role z grup organizacji (Keycloak ≥ 26.7).
 Testy (`server/test/suite-login.test.js`): oba kształty claimu, żądany zakres, admin w `acme` i viewer w `globex` z
 dwoma powiązanymi najemcami (admin i member), role tylko w innej organizacji → brak członkostwa.
 
+**Koniec przejścia (krok 6 planu, 2026-12-01).** Realm daje role już tylko per organizacja, więc `suiteRoleIn()` bierze
+wyłącznie role organizacji najemcy; role z całego realmu (zwykły `resource_access`) nie liczą się wcale i
+`finish()` ich nie zwraca. Organizacja w tokenie bez ról (także lista aliasów w starym kształcie) nie daje roli:
+członkostwo jest usuwane, z wyjątkiem ostatniego admina. Testy: admin tylko w całym realmie, bez roli w organizacji →
+brak członkostwa.
+
 ## Ryzyka
 
 - Najemca powiązany z organizacją, której członkowie dostają rolę `admin` w suicie, przejmuje się bez zaproszenia:
