@@ -3,7 +3,7 @@ const path = require('path');
 const Fastify = require('fastify');
 const cookie = require('@fastify/cookie');
 const { createPool } = require('./lib/db');
-const { loadAuthConfig, loadSuiteConfig, loadGitHubAppConfig, loadAtlassianConfig, loadEncryptionKey, loadSealingKeys, loadMetricsToken } = require('./lib/config');
+const { loadAuthConfig, loadSuiteConfig, loadGitHubAppConfig, loadAtlassianConfig, loadEncryptionKey, loadSealingKeys, loadMetricsToken, loadSuiteConnectionsSecret } = require('./lib/config');
 const { AtlassianError } = require('./lib/atlassian');
 const { JiraNotConnectedError, JiraSiteError, WorkerUnavailableError } = require('./lib/jira-connections');
 const { JiraBoardError } = require('./lib/jira-sync');
@@ -39,6 +39,8 @@ const { registerGitHubRoutes } = require('./routes/github');
 const { registerJiraRoutes } = require('./routes/jira');
 const { registerServiceRoutes, ServiceRateLimitError } = require('./routes/service');
 const { ServiceTokenError, ServiceAuthError, ServiceRequestError, ServiceNotFoundError } = require('./lib/service-api');
+const { registerSuiteRoutes, SuiteRateLimitError } = require('./routes/suite');
+const { SuiteSignatureError } = require('./lib/suite-connections');
 
 const SESSION_COOKIE = 'sid';
 // FR-004: GitHub App installation round trip's last leg lives in both routes/github.js (sets it) and
@@ -123,6 +125,8 @@ const ERROR_STATUS = [
     [ServiceRequestError, 400],
     [ServiceNotFoundError, 404],
     [ServiceRateLimitError, 429],
+    [SuiteSignatureError, 401],
+    [SuiteRateLimitError, 429],
 ];
 
 /** Drops the query string and masks invitation tokens, which work like passwords until accepted. */
@@ -156,15 +160,16 @@ function splitCookie(value, first, second) {
  * the small set of cross-domain helpers (requireUser, assertAdminOf, ...) every route file receives through
  * `ctx` instead of its own copy.
  *
- * @param {{ pool: import('pg').Pool, auth?: ReturnType<typeof loadAuthConfig>, githubApp?: ReturnType<typeof loadGitHubAppConfig>, atlassian?: ReturnType<typeof loadAtlassianConfig>, fetch?: typeof fetch, logger?: boolean|object, dashboardDir?: string, mockDashboard?: { data: object, issuesByPi: Record<string, object[]> }|null, ingestRateLimit?: { capacity: number, refillPerSecond: number }, syncIntervalMinutes?: number, encryptionKey?: Buffer|null, sealingKeys?: { publicKey: object, privateKeys: object[] }|null, safeFetch?: Function, oidcVerifier?: { verify: Function }|null, metricsToken?: string|null, localMode?: boolean, suite?: ReturnType<typeof loadSuiteConfig> }} options
+ * @param {{ pool: import('pg').Pool, auth?: ReturnType<typeof loadAuthConfig>, githubApp?: ReturnType<typeof loadGitHubAppConfig>, atlassian?: ReturnType<typeof loadAtlassianConfig>, fetch?: typeof fetch, logger?: boolean|object, dashboardDir?: string, mockDashboard?: { data: object, issuesByPi: Record<string, object[]> }|null, ingestRateLimit?: { capacity: number, refillPerSecond: number }, syncIntervalMinutes?: number, encryptionKey?: Buffer|null, sealingKeys?: { publicKey: object, privateKeys: object[] }|null, safeFetch?: Function, oidcVerifier?: { verify: Function }|null, metricsToken?: string|null, localMode?: boolean, suite?: ReturnType<typeof loadSuiteConfig>, suiteConnectionsSecret?: string|null, suiteRateLimit?: { capacity: number, refillPerSecond: number } }} options
  *   `encryptionKey` (TOKEN_ENCRYPTION_KEY, default the Atlassian config's) seals endpoint tokens and signs endpoint
  *   requests; `sealingKeys` (the public key only) seals endpoint tokens for the worker; `safeFetch` replaces
  *   lib/safe-fetch.js's in tests; `localMode` (lib/local-mode.js, decided once at start) lets the connection with pdi
  *   reach a receiver on loopback; `suite` (lib/config.js loadSuiteConfig) offers the sign-in through the suite's identity
- *   service beside GitHub's (design-docs/SUITE-LOGIN-PLAN.pl.md)
+ *   service beside GitHub's (design-docs/SUITE-LOGIN-PLAN.pl.md); `suiteConnectionsSecret` (SUITE_CONNECTIONS_SECRET)
+ *   adds GET /api/suite/connections for the suite's Admin Console (lib/suite-connections.js)
  * @returns {import('fastify').FastifyInstance}
  */
-function buildApp({ pool, auth, githubApp = null, atlassian = null, fetch: fetchFn = fetch, logger = false, dashboardDir = DEFAULT_DASHBOARD_DIR, mockDashboard = null, ingestRateLimit = null, syncIntervalMinutes = 15, encryptionKey = atlassian ? atlassian.encryptionKey : null, sealingKeys = null, safeFetch = null, oidcVerifier = undefined, metricsToken = null, localMode = false, suite = null }) {
+function buildApp({ pool, auth, githubApp = null, atlassian = null, fetch: fetchFn = fetch, logger = false, dashboardDir = DEFAULT_DASHBOARD_DIR, mockDashboard = null, ingestRateLimit = null, syncIntervalMinutes = 15, encryptionKey = atlassian ? atlassian.encryptionKey : null, sealingKeys = null, safeFetch = null, oidcVerifier = undefined, metricsToken = null, localMode = false, suite = null, suiteConnectionsSecret = null, suiteRateLimit = undefined }) {
     const app = Fastify({
         // A request id on every log line of a request and in the response (X-Request-Id), so a user's report can be
         // matched to the logs; one sent by the caller (Render's proxy, a load balancer) is kept.
@@ -221,7 +226,17 @@ function buildApp({ pool, auth, githubApp = null, atlassian = null, fetch: fetch
     app.addHook('onResponse', async (request, reply) => metrics.observe(request.routeOptions && request.routeOptions.url, reply.statusCode));
     registerHealthRoutes(app, { pool, expectWorker: { deployments: !!githubApp, jira: !!atlassian, flags: !!encryptionKey }, syncIntervalMinutes, metrics, metricsToken, pageHeaders: DASHBOARD_HEADERS });
 
-    if (!auth) return app;
+    // The suite's connections summary (lib/suite-connections.js): signed server-to-server, no session, so it exists with
+    // or without the sign-in config; registered last either way.
+    const registerSuite = () => suiteConnectionsSecret && registerSuiteRoutes(app, {
+        pool, secret: suiteConnectionsSecret, app: (suite && suite.clientId) || 'di-release',
+        tools: { github: !!githubApp, jira: !!atlassian }, rateLimit: suiteRateLimit,
+    });
+
+    if (!auth) {
+        registerSuite();
+        return app;
+    }
 
     app.register(cookie);
 
@@ -288,6 +303,7 @@ function buildApp({ pool, auth, githubApp = null, atlassian = null, fetch: fetch
     registerWebhookRoutes(app, ctx);
     if (githubApp) registerGitHubRoutes(app, ctx);
     if (atlassian) registerJiraRoutes(app, ctx);
+    registerSuite();
 
     return app;
 }
@@ -316,7 +332,8 @@ if (require.main === module) {
     checkWorkerHeapLimit(log);
     const syncIntervalMinutes = Number(process.env.SYNC_INTERVAL_MINUTES) || 15;
     const metricsToken = loadMetricsToken(process.env);
-    const app = buildApp({ pool, auth, githubApp, atlassian, encryptionKey, sealingKeys, logger: loggerOptions({ level, version: APP_VERSION }), dashboardDir, mockDashboard, syncIntervalMinutes, metricsToken, localMode, suite });
+    const suiteConnectionsSecret = loadSuiteConnectionsSecret(process.env);
+    const app = buildApp({ pool, auth, githubApp, atlassian, encryptionKey, sealingKeys, logger: loggerOptions({ level, version: APP_VERSION }), dashboardDir, mockDashboard, syncIntervalMinutes, metricsToken, localMode, suite, suiteConnectionsSecret });
     // Once a minute, today's sample for the status page (lib/status-page.js); a failure is logged, never fatal.
     const expectWorker = { deployments: !!githubApp, jira: !!atlassian, flags: !!encryptionKey };
     setInterval(() => {

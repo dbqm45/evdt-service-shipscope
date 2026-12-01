@@ -1,12 +1,12 @@
 // A JSON Schema check for the pinned copies of the suite contract's schemas (dbqm45/di-contract, formerly in pdi) (schemas/release-plan.v0.27.0.schema.json, and
-// the envelope and payload definitions of schemas/event.v0.27.0.schema.json, lib/release-events-model.js checkEvent()),
+// the envelope and payload definitions of schemas/event.v0.27.0.schema.json, lib/release-events-model.js checkEvent(), and schemas/connections-summary.v0.29.0.schema.json, test/suite-connections.test.js),
 // without a new dependency: exactly the keywords those copies use, enforced. KNOWN_KEYWORDS is the list;
-// test/release-plans.test.js walks the pinned schema and fails on any keyword not in it, so a newer schema copied in
+// test/release-plans.test.js and test/suite-connections.test.js walk the pinned schemas and fail on any keyword not in it, so a newer schema copied in
 // with a keyword this does not enforce stops the tests instead of letting a bad file through.
 
 // Annotations ($schema, $id, title, description, default, format: the date fields also carry a pattern) are not checks.
 // $defs holds definitions; $ref points at one of them (`#/$defs/<name>`, the only form the contract uses).
-const KNOWN_KEYWORDS = ['$schema', '$id', 'title', 'description', 'default', 'format', '$defs', '$ref', 'type', 'required', 'properties', 'additionalProperties', 'items', 'minItems', 'minLength', 'minimum', 'maximum', 'pattern', 'enum'];
+const KNOWN_KEYWORDS = ['$schema', '$id', 'title', 'description', 'default', 'format', '$defs', '$ref', 'type', 'required', 'properties', 'additionalProperties', 'items', 'minItems', 'maxItems', 'minLength', 'maxLength', 'minimum', 'maximum', 'pattern', 'enum'];
 
 const typeOf = (v) => (Array.isArray(v) ? 'array' : v === null ? 'null' : Number.isInteger(v) ? 'integer' : typeof v);
 const TYPE_WORDS = { object: 'an object', array: 'a list', string: 'text', integer: 'a whole number', number: 'a number', boolean: 'true or false' };
@@ -42,6 +42,7 @@ function validate(schema, value) {
         }
         if (typeof v === 'string') {
             if (s.minLength !== undefined && v.length < s.minLength) errors.push(`${where}: shorter than ${s.minLength}`);
+            if (s.maxLength !== undefined && [...v].length > s.maxLength) errors.push(`${where}: longer than ${s.maxLength}`);
             if (s.pattern !== undefined && !new RegExp(s.pattern, 'u').test(v)) errors.push(`${where}: does not match ${s.pattern}`);
         }
         if (s.enum !== undefined && !s.enum.includes(v)) errors.push(`${where}: is not one of ${s.enum.join(', ')}`);
@@ -49,6 +50,7 @@ function validate(schema, value) {
         if (typeof v === 'number' && s.maximum !== undefined && v > s.maximum) errors.push(`${where}: above ${s.maximum}`);
         if (Array.isArray(v)) {
             if (s.minItems !== undefined && v.length < s.minItems) errors.push(`${where}: at least ${s.minItems} item${s.minItems === 1 ? '' : 's'}`);
+            if (s.maxItems !== undefined && v.length > s.maxItems) errors.push(`${where}: at most ${s.maxItems} item${s.maxItems === 1 ? '' : 's'}`);
             if (s.items) v.forEach((item, i) => check(s.items, item, `${at}[${i}]`));
         }
         if (typeOf(v) === 'object') {

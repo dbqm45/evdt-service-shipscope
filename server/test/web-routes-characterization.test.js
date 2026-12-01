@@ -12,6 +12,8 @@ const FULLY_CONFIGURED = {
     auth: { githubClientId: 'x', githubClientSecret: 'y', publicBaseUrl: 'http://localhost:3000', secureCookies: false },
     githubApp: { slug: 'x-app', webhookSecret: 'whs', appId: '1', privateKey: 'k' },
     atlassian: { clientId: 'a', clientSecret: 'b', encryptionKey: Buffer.alloc(32), webhookUrl: null },
+    // GET /api/suite/connections exists only with the secret (routes/suite.js).
+    suiteConnectionsSecret: 's'.repeat(40),
 };
 
 // Captured from `app.printRoutes({ commonPrefix: false })`. Sibling order under /tenants/:tenantId changed
@@ -43,6 +45,7 @@ const EXPECTED_ROUTES = `\
     ├── api/service/v1/changes (GET, HEAD)
     ├── api/service/v1/release-plan (GET, HEAD)
     ├── api/service/v1/environments (GET, HEAD)
+    ├── api/suite/connections (GET, HEAD)
     ├── api/tenants/:tenantId/dashboard-data (GET, HEAD)
     ├── api/tenants/:tenantId/jira-issues (GET, HEAD)
     ├── me (GET, HEAD)

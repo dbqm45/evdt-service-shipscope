@@ -93,6 +93,7 @@ place in this repo with third-party dependencies** (`pg`, `fastify`, `@fastify/c
 | `GET /health` | — | Liveness (Render health check). |
 | `GET /health/db` | — | Postgres reachability; 503 if not. |
 | `GET /health/worker` | — | For an uptime monitor: `{ status: "ok" \| "degraded" \| "down", checks }`. 503 (`down`) when the worker sent no heartbeat for 2 minutes, a configured sync (deployments, Jira, and the flags tick when `TOKEN_ENCRYPTION_KEY` is set) has not succeeded for 3 × `SYNC_INTERVAL_MINUTES` + 5 minutes, or a webhook request waits over 10 minutes; 200 `degraded` when syncs run but some tenants' fail. Ages and counts only, never tenant data or error text. |
+| `GET /api/suite/connections?organization=<alias>` | suite signature | Only with `SUITE_CONNECTIONS_SECRET`: the suite's Admin Console reads whether the workspaces linked to that organization are connected to GitHub and Jira (below, "Suite connections summary"). 404 without the variable. |
 | `GET /auth/github/login` | — | Sets a short-lived `oauth_state` cookie and redirects to GitHub. |
 | `GET /auth/github/callback` | — | Checks `state` against the cookie (CSRF), exchanges the code, upserts the user, sets the `sid` session cookie, redirects to `/me`. |
 | `GET /auth/login` | — | Where a browser without a session signs in (`returnTo` as for GitHub): a redirect to `/auth/github/login`, or with `SUITE_ISSUER` set a page (no script) offering GitHub and the suite. |
@@ -432,6 +433,35 @@ median days from a Jira issue's resolution to its first PROD deployment for the 
 Drift is not in the series: ShipScope keeps only its current state. The CSV has the header
 `date,deployments,failed_deployments,rollbacks,lead_time_days_median,lead_time_count` and feeds tf's control bands
 as is: `control_band.py metrics.csv --column rollbacks --baseline 30 --side upper`.
+
+## Suite connections summary
+
+With `SUITE_CONNECTIONS_SECRET` set on the web service (32+ characters, `openssl rand -hex 32`, the same value in the
+suite's Admin Console), `GET /api/suite/connections?organization=<alias>` answers the suite contract's
+`connections-summary` (0.29.0, pinned as `schemas/connections-summary.v0.29.0.schema.json`; `lib/suite-connections.js`,
+`routes/suite.js`). Without the variable the route does not exist: ShipScope owns its connections and works alone, the
+answer is a suite add-on (decision DS2). No session; the request carries `X-DI-Timestamp` (Unix seconds, within 5
+minutes) and `X-DI-Signature: v1=<hex HMAC-SHA256(secret, "<timestamp>.<path with query, exactly as sent>")>`, compared
+in constant time (401 otherwise, checked before the parameters); `organization` must match `^[a-z0-9][a-z0-9-]{0,62}$`
+(400). Requests are limited per client address (30, then one every 2 s; 429 + `Retry-After`).
+
+```
+GET /api/suite/connections?organization=acme
+→ { app: "di-release", organization: "acme", generated_at: "2026-12-01T10:00:00Z", connections: [
+    { tool: "github", state: "connected"|"error", scope: { count, unit: "repositories" }, connected_by, connected_at,
+      last_fetch_at, error, places },
+    { tool: "jira", state: "connected"|"error"|"expired", scope: { count, unit: "boards" }, ... } ] }
+```
+
+The workspaces are those with `tenants.suite_organization = organization` (none: `connections: []`); each one's
+installations, tracked repos, Jira connection and boards are read inside its own `withScope()`. Per tool: the worst
+state (`expired` > `error` > `connected`), the summed scope, who connected first and when, the latest successful sync
+(`last_fetch_at`), and `places` = how many of the workspaces have it; a tool this server is set up for that no linked
+workspace has is `not_connected` with `places: 0`. GitHub is `error` when a tracked repo's last sync failed; a rate limit
+pauses syncs on its own and is not reported. Jira is `expired` when its grant was revoked or its token cannot be read
+(ShipScope's own message), `error` for any other recorded failure. Errors are fixed phrases, never the stored text,
+which can quote GitHub or Atlassian; no token, installation id, address, e-mail or workspace id is in the answer.
+`app` is `SUITE_CLIENT_ID` (default `di-release`).
 
 ## Running locally
 

@@ -22,6 +22,10 @@ class WorkerUnavailableError extends Error {}
 const GRANT_MARGIN_MS = 60_000;
 const GRANT_WAIT_MS = 15_000;
 const GRANT_POLL_MS = 250;
+// Why a stored grant can no longer be used, as recorded in jira_connections.last_error (ours, never Atlassian's text);
+// the suite's connections summary (lib/suite-connections.js) reads them as "expired".
+const JIRA_REVOKED_MESSAGE = 'Jira access was revoked or has expired; connect Jira again';
+const JIRA_UNREADABLE_MESSAGE = 'The stored Jira token cannot be read (was TOKEN_ENCRYPTION_KEY changed?); connect Jira again';
 
 /**
  * Seals a Jira refresh token: for the worker alone when `atlassian.sealingKeys` has a public key (lib/sealed-box.js),
@@ -195,7 +199,7 @@ async function mintAccessToken(pool, { tenantId, atlassian, fetch: fetchFn = fet
                 : open(atlassian.encryptionKey, row.refresh_token_enc, tenantId);
         } catch (err) {
             if (!(err instanceof SecretBoxError || err instanceof SealedBoxError)) throw err;
-            failure = 'The stored Jira token cannot be read (was TOKEN_ENCRYPTION_KEY changed?); connect Jira again';
+            failure = JIRA_UNREADABLE_MESSAGE;
             return null;
         }
         let tokens;
@@ -203,7 +207,7 @@ async function mintAccessToken(pool, { tenantId, atlassian, fetch: fetchFn = fet
             tokens = await refreshAccessToken({ clientId: atlassian.clientId, clientSecret: atlassian.clientSecret, refreshToken, fetch: fetchFn });
         } catch (err) {
             if (!(err instanceof AtlassianError) || !err.reconnect) throw err;
-            failure = 'Jira access was revoked or has expired; connect Jira again';
+            failure = JIRA_REVOKED_MESSAGE;
             return null;
         }
         await client.query(
@@ -295,4 +299,4 @@ async function listProjects(pool, { tenantId, actorUserId, atlassian, fetch: fet
     return fetchProjects({ accessToken, cloudId, fetch: fetchFn });
 }
 
-module.exports = { WorkerUnavailableError, accessTokenViaWorker, handOverAccessToken, sealRefreshToken, JiraNotConnectedError, JiraSiteError, saveConnection, getConnection, selectSite, disconnect, accessTokenFor, listProjects };
+module.exports = { WorkerUnavailableError, accessTokenViaWorker, handOverAccessToken, sealRefreshToken, JiraNotConnectedError, JiraSiteError, saveConnection, getConnection, selectSite, disconnect, accessTokenFor, listProjects, JIRA_REVOKED_MESSAGE, JIRA_UNREADABLE_MESSAGE };
