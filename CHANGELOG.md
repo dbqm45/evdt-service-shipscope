@@ -7,6 +7,12 @@ dashboard, not a published package), so entries are grouped by date instead. See
 ShipScope is, `CLAUDE.md` for the technical reference, and `FAQ.md` for how specific numbers/badges are
 calculated.
 
+## [0.2.77] - 2026-12-01
+
+### Added
+
+- **SHP:** read roles per organization from the suite token (#147)
+
 ## [0.2.76] - 2026-12-01
 
 ### Added

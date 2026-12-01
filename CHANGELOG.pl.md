@@ -7,6 +7,12 @@ dashboard, nie publikowany pakiet), dlatego wpisy są pogrupowane według dat. I
 ShipScope, znajdują się w `README.pl.md`, pełne techniczne odniesienie w `CLAUDE.md` (po angielsku), a
 wyjaśnienie sposobu liczenia poszczególnych wartości/badge'y w `FAQ.pl.md`.
 
+## [0.2.77] - 2026-12-01
+
+### Nowe
+
+- **SHP:** read roles per organization from the suite token (#147)
+
 ## [0.2.76] - 2026-12-01
 
 ### Nowe
