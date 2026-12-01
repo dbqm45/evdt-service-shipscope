@@ -7,6 +7,12 @@ dashboard, nie publikowany pakiet), dlatego wpisy są pogrupowane według dat. I
 ShipScope, znajdują się w `README.pl.md`, pełne techniczne odniesienie w `CLAUDE.md` (po angielsku), a
 wyjaśnienie sposobu liczenia poszczególnych wartości/badge'y w `FAQ.pl.md`.
 
+## [0.2.79] - 2026-12-01
+
+### Poprawione
+
+- **SHP:** make the drift dialog readable in the light theme (#149)
+
 ## [0.2.78] - 2026-12-01
 
 ### Nowe

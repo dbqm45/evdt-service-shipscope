@@ -7,6 +7,12 @@ dashboard, not a published package), so entries are grouped by date instead. See
 ShipScope is, `CLAUDE.md` for the technical reference, and `FAQ.md` for how specific numbers/badges are
 calculated.
 
+## [0.2.79] - 2026-12-01
+
+### Fixed
+
+- **SHP:** make the drift dialog readable in the light theme (#149)
+
 ## [0.2.78] - 2026-12-01
 
 ### Added
