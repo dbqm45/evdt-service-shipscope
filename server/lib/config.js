@@ -199,6 +199,21 @@ function loadMetricsToken(env) {
 }
 
 /**
+ * The secret the suite's Admin Console signs GET /api/suite/connections with (lib/suite-connections.js). Optional:
+ * unset, the route does not exist (404).
+ *
+ * @param {NodeJS.ProcessEnv} env
+ * @returns {string|null}
+ * @throws {Error} for a secret shorter than 32 characters or with spaces
+ */
+function loadSuiteConnectionsSecret(env) {
+    const secret = env.SUITE_CONNECTIONS_SECRET;
+    if (secret === undefined || secret === '') return null;
+    if (secret.length < 32 || /\s/.test(secret)) throw new Error('Invalid configuration: SUITE_CONNECTIONS_SECRET must be at least 32 characters without spaces (openssl rand -hex 32)');
+    return secret;
+}
+
+/**
  * Reads the sign-in through the suite's identity service (design-docs/SUITE-LOGIN-PLAN.pl.md), offered beside GitHub's.
  * Optional: none of SUITE_ISSUER / SUITE_CLIENT_SECRET set turns it off; one without the other stops the start.
  *
@@ -225,4 +240,4 @@ function loadSuiteConfig(env) {
     return { issuer, clientId: (env.SUITE_CLIENT_ID || '').trim() || 'di-release', clientSecret };
 }
 
-module.exports = { loadAuthConfig, loadSuiteConfig, loadGitHubAppConfig, loadAtlassianConfig, loadEncryptionKey, loadSealingKeys, loadMetricsToken };
+module.exports = { loadAuthConfig, loadSuiteConfig, loadGitHubAppConfig, loadAtlassianConfig, loadEncryptionKey, loadSealingKeys, loadMetricsToken, loadSuiteConnectionsSecret };

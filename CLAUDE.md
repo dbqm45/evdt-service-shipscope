@@ -131,7 +131,7 @@ Dependencies, all in `server/package.json`: `pg`, `fastify`, `@fastify/cookie`. 
 **Structure.** `web.js` is bootstrap only (Fastify instance, cookie plugin, the `ERROR_STATUS` table mapping domain
 errors to HTTP codes, shared constants) and registers one plugin per area from `server/routes/`: `health`, `auth`,
 `tenants`, `invitations`, `github`, `jira`, `flags`, `service` (F5 service API), `dashboard` (dashboard, settings UI,
-`/api/features`), `webhooks`. `server/test/web-routes-characterization.test.js` pins the route table. Business rules live in
+`/api/features`), `webhooks`, `suite` (only with `SUITE_CONNECTIONS_SECRET`). `server/test/web-routes-characterization.test.js` pins the route table. Business rules live in
 `server/lib/`, with pure rules split from I/O: `deployment-logic.js` (vs. `deployment-sync.js`), `jira-model.js`
 (rhythms, increments, `planBoardIncrements()`, `buildJiraIndex()`, issue mapping; vs. `jira-sync.js`),
 `flags-logic.js` (payload check, `planIngestWrites()`, `pickWinningValues()`, `visibleFlagsMeta()`; vs. `flags.js`).
@@ -418,6 +418,15 @@ flag in `NODE_OPTIONS` or argv replaces it) and log one warning naming the flag 
   (migration `048`; filled in later, never moved later), and `GET …/flow?from&to` (`serviceFlow()`, the `/metrics`
   range) gives first commit → first PROD per item and per delivered repo change with medians (`flowTimes()`,
   `lib/flow-model.js`, pure; `server/test/flow-model.test.js`).
+- **Suite connections summary** (contract 0.29.0, decision DS2) — `lib/suite-connections.js`, `routes/suite.js`:
+  `GET /api/suite/connections?organization=<alias>` exists only with `SUITE_CONNECTIONS_SECRET` (≥ 32 chars,
+  `loadSuiteConnectionsSecret()`), no session: `X-DI-Timestamp` (±300 s) and `X-DI-Signature: v1=<HMAC-SHA256(secret,
+  "<ts>.<path with query as received>")>`, constant time, checked before the parameters (401; bad alias 400; per-address
+  limiter, 429). The workspaces with `tenants.suite_organization` = alias (non-RLS), each read in its own `withScope()`;
+  per tool (github: installations + tracked repos, error on a repo's `last_sync_error`; jira: connection + boards, `expired`
+  on `JIRA_REVOKED_MESSAGE`/`JIRA_UNREADABLE_MESSAGE`, else error) the worst state, summed scope, first connection,
+  latest sync, `places`; errors are fixed phrases, never stored text; no tokens, ids, URLs, e-mails. Checked against the
+  pinned `schemas/connections-summary.v0.29.0.schema.json` (`server/test/suite-connections.test.js`).
 - **Connection with pdi** (`lib/pdi-connection.js`, migration `044`, `pdi_connections`, RLS; design-docs/PDI-CONNECTION-PLAN.pl.md,
   step 1 of the decision "ShipScope bez pdi i z pdi"): Settings → Integrations → pdi
   (`renderPdi()`); `POST …/pdi-connection { receiverUrl }` (admin, 409 when active; in local mode the receiver may be on
