@@ -4,14 +4,14 @@ const vm = require('vm');
 
 /**
  * Local development only (`npm run dev:mock`): the dashboard API answers with the frontend's own sample dataset
- * (buildFallbackData() in docs/app-data.js, what the page shows over file://) instead of the tenant's data, so a
+ * (buildFallbackData() in docs/app-fallback.js, what the page shows over file://) instead of the tenant's data, so a
  * change to the dashboard can be checked against every visual state without real GitHub or Jira data. The
  * dataset is built once, by running the dashboard scripts that define it in a sandbox; there is only one copy of
  * the sample data. Sign-in, tenants and settings stay real.
  */
 
 // The scripts buildFallbackData() needs, in docs/index.html order.
-const SCRIPTS = ['app-html', 'app-icons', 'app-core', 'app-components', 'app-data', 'app-model'];
+const SCRIPTS = ['app-html', 'app-icons', 'app-core', 'app-components', 'app-data', 'app-model', 'app-fallback'];
 
 // What the scripts' load-time code (e.g. the theme button in app-core.js) touches; nothing is rendered.
 const stubElement = () => ({

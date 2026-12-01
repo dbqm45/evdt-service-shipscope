@@ -34,7 +34,7 @@ function loadApp({ fetchImpl, storageThrows, loc } = {}) {
     };
 
     vm.createContext(ctx);
-    ['app-html', 'app-icons', 'app-core', 'app-components', 'app-data', 'app-model'].forEach(f =>
+    ['app-html', 'app-icons', 'app-core', 'app-components', 'app-data', 'app-model', 'app-fallback'].forEach(f =>
         vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'docs', `${f}.js`), 'utf8'), ctx, { filename: require('node:url').pathToFileURL(path.join(__dirname, '..', 'docs', `${f}.js`)).href }));
     vm.runInContext('const FALLBACK = buildFallbackData();', ctx);
 

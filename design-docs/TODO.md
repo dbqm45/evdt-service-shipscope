@@ -32,16 +32,3 @@ ostrzeżenie z nazwą flagi i skutkiem. Nie odmawiają startu i nie zmieniają p
 Zostaje: ostrzeżenie nie przywraca limitu. Nie ustawiać flagi sterty w `NODE_OPTIONS` na Renderze; gdyby była
 potrzebna, parser musiałby czytać pliki w osobnym procesie (`child_process` z własnym `--max-old-space-size`), nie w
 wątku.
-
-## Tryb jasny nie pokrywa wszystkich kolorów
-
-Przy ostatnim przeglądzie tryb jasny obejmował ok. 36 z ~91 zahardkodowanych kolorów w `docs/style.css`.
-Obejrzeć wszystkie widoki w trybie jasnym i uzupełnić brakujące zmienne.
-
-## Wydzielenie `buildFallbackData()` z `docs/app-data.js`
-
-Funkcja (ok. 300 linii przykładowych danych dla podglądu z `file://`) zaśmieca plik z logiką pobierania danych.
-Przy przenoszeniu do osobnego pliku (np. `docs/app-fallback.js`) uważać na kolejność ładowania:
-`const FALLBACK = buildFallbackData()` działa przy ładowaniu skryptu, więc nowy plik musi być wczytany w
-`docs/index.html` po `app-model.js` (korzysta z jego helperów), a przed `app-main.js`. Bez modułów ES — nie
-ładują się przez `file://`. Po zmianie sprawdzić podgląd otwarty z `file://`.

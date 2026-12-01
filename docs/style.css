@@ -60,6 +60,7 @@
     --resolved-flag-on-border: rgba(34,197,94,.25);
     --link-tint-xs: rgba(96,165,250,.04); --link-tint-sm: rgba(96,165,250,.08); --link-tint-md: rgba(96,165,250,.12); --link-border-md: rgba(96,165,250,.4);
     --rollback-badge-bg: rgba(163,113,247,0.15); --rollback-badge-border: rgba(163,113,247,0.3);
+    --drift-modal-service-fg: #fff; --drift-modal-scope-bg: #222;
 }
 /* Light theme — same token names, light-palette values. Toggled via the data-theme attribute on <html>
    (initTheme() in app-core.js, persisted to localStorage; dark is the default when unset — see index.html's inline
@@ -105,6 +106,7 @@ html[data-theme="light"] {
     --resolved-flag-on-border: rgba(25,135,84,.25);
     --link-tint-xs: rgba(37,99,235,.04); --link-tint-sm: rgba(37,99,235,.08); --link-tint-md: rgba(37,99,235,.12); --link-border-md: rgba(37,99,235,.4);
     --rollback-badge-bg: rgba(163,113,247,0.15); --rollback-badge-border: rgba(163,113,247,0.3);
+    --drift-modal-service-fg: #15171A; --drift-modal-scope-bg: #EDEEF1;
     color-scheme: light;
 }
 * { box-sizing: border-box; }
@@ -243,11 +245,11 @@ html[data-theme="light"] .theme-toggle-icon.icon-sun { display:inline-flex; }
 .drift-modal-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .drift-modal-head h3 svg { width:16px; height:16px; }
 .drift-modal-head h3 { margin:0 0 2rem; font-size:var(--text-title); color:var(--nd-warn); display:flex; align-items:center; gap:6px; }
-.drift-modal-head .drift-modal-service { font-weight:400; color:#fff; margin-left:0.5rem; }
+.drift-modal-head .drift-modal-service { font-weight:400; color:var(--drift-modal-service-fg); margin-left:0.5rem; }
 .drift-modal-close { background:none; border:0; font-size:20px; line-height:1; cursor:pointer; color:var(--nd-fg-3); }
 .drift-modal-text { white-space:pre-line; }
 .drift-modal-paths { margin:6px 0; padding-left:18px; font-family:var(--font-mono); font-size:var(--text-base); color:var(--nd-fg-2); overflow-wrap:anywhere; max-height:200px; overflow:auto; }
-.drift-modal-section.drift-modal-scope { margin-top:30px; padding:1rem; border-top:0; background:#222; font-size:10px; }
+.drift-modal-section.drift-modal-scope { margin-top:30px; padding:1rem; border-top:0; background:var(--drift-modal-scope-bg); font-size:10px; }
 .drift-modal-scope h4, .drift-modal-scope p { margin:0; font-size:inherit; }
 .drift-modal-counts { font-family:var(--font-mono); font-size:var(--text-base); color:var(--nd-fg-2); }
 
