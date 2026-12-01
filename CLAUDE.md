@@ -571,7 +571,7 @@ The `FALLBACK` sample data has the same shape.
 
 **Files.** Classic `<script>` tags (not ES modules — those do not load over `file://`, which `FALLBACK` needs),
 loaded by `docs/index.html` in this order: `app-html`, `app-icons`, `app-core`, `app-components`, `app-data`, `app-model`,
-`app-product`, `app-technical`, `app-technical-matrix`, `app-technical-timeline`, `app-technical-flags`,
+`app-fallback` (the `FALLBACK` sample data, `buildFallbackData()`), `app-product`, `app-technical`, `app-technical-matrix`, `app-technical-timeline`, `app-technical-flags`,
 `app-release-notes`, `app-release-plan`, `app-insights`, `app-main` (last; it calls `init()`). They share one global scope. Function
 declarations hoist only within one file, so code that *runs* at load time may use only the same or earlier files —
 `const FALLBACK = buildFallbackData()` sits in `app-main.js` for that reason. New code goes in the file for its area;
