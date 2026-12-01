@@ -5,9 +5,10 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { loadSuiteConfig } = require('../lib/config');
-const { suiteRole } = require('../lib/suite-members');
+const { suiteRole, suiteRoleIn } = require('../lib/suite-members');
+const { createSuiteClient, readOrganizations } = require('../lib/suite-oidc');
 
-const { ISSUER, SUITE, person, fakeSuite, suiteSignIn } = require('./helpers/suite');
+const { ISSUER, SUITE, person, orgPerson, fakeSuite, suiteSignIn } = require('./helpers/suite');
 
 test('the suite settings: all three or none; https, or http only on localhost', () => {
     assert.strictEqual(loadSuiteConfig({}), null);
@@ -27,6 +28,59 @@ test('the role in a workspace from the token: admin, else member for editor or v
     assert.strictEqual(suiteRole(['viewer']), 'member');
     assert.strictEqual(suiteRole([]), null);
     assert.strictEqual(suiteRole(['owner']), null);
+});
+
+test('the organization claim: a list of aliases today, an object keyed by alias with roles per organization after', () => {
+    const list = readOrganizations(['acme', 'globex'], 'di-release');
+    assert.deepStrictEqual(list.organizations, ['acme', 'globex']);
+    assert.deepStrictEqual([...list.organizationRoles], []);
+    assert.deepStrictEqual(readOrganizations('acme', 'di-release').organizations, ['acme']);
+    const object = readOrganizations({
+        acme: { resource_access: { 'di-release': { roles: ['admin', 7] }, 'di-release-control': { roles: ['viewer'] } }, groups: ['/di-release/admin'] },
+        globex: { resource_access: { 'di-release-control': { roles: ['admin'] } } },
+        initech: { groups: [] },
+        'Not An Alias!': { resource_access: { 'di-release': { roles: ['admin'] } } },
+        bad: { resource_access: { 'di-release': 'admin' } },
+    }, 'di-release');
+    assert.deepStrictEqual(object.organizations, ['acme', 'globex', 'initech', 'bad']);
+    assert.deepStrictEqual([...object.organizationRoles], [['acme', ['admin']]]);
+    for (const claim of [undefined, null, 7, [7, null], {}]) {
+        const none = readOrganizations(claim, 'di-release');
+        assert.deepStrictEqual([none.organizations, [...none.organizationRoles]], [[], []]);
+    }
+    // An object key every JavaScript object has is not an alias the claim gave.
+    assert.deepStrictEqual(readOrganizations(JSON.parse('{"__proto__": {"resource_access": {"di-release": {"roles": ["admin"]}}}}'), 'di-release').organizationRoles.size, 0);
+});
+
+test('the role in a linked workspace: that organization\'s roles, else the realm-wide ones, never another organization\'s', () => {
+    const organizationRoles = new Map([['acme', ['admin']], ['globex', ['viewer']]]);
+    const organizations = ['acme', 'globex', 'initech'];
+    assert.strictEqual(suiteRoleIn({ organization: 'acme', organizations, organizationRoles, roles: [] }), 'admin');
+    assert.strictEqual(suiteRoleIn({ organization: 'globex', organizations, organizationRoles, roles: [] }), 'member');
+    assert.strictEqual(suiteRoleIn({ organization: 'initech', organizations, organizationRoles, roles: [] }), null);
+    assert.strictEqual(suiteRoleIn({ organization: 'umbrella', organizations, organizationRoles, roles: ['admin'] }), null);
+    // During the switch: the realm-wide roles where the token has none for the organization, its own where it has.
+    assert.strictEqual(suiteRoleIn({ organization: 'initech', organizations, organizationRoles, roles: ['editor'] }), 'member');
+    assert.strictEqual(suiteRoleIn({ organization: 'globex', organizations, organizationRoles, roles: ['admin'] }), 'member');
+    // Today's token: a list and the realm-wide roles.
+    assert.strictEqual(suiteRoleIn({ organization: 'acme', organizations: ['acme'], roles: ['admin'] }), 'admin');
+});
+
+test('the client asks for every organization and reads both shapes of the claim from the ID token', async () => {
+    const fake = fakeSuite();
+    const client = createSuiteClient({ ...SUITE, redirectUri: 'http://localhost:3000/auth/suite/callback', fetch: fake.fetchFn });
+    const signIn = async () => {
+        const { url, checks } = await client.start();
+        assert.strictEqual(new URL(url).searchParams.get('scope'), 'openid profile organization:*');
+        const code = new URLSearchParams(fake.approve(url)).get('code');
+        return client.finish({ code, checks });
+    };
+    fake.state.claims = person(['editor'], ['acme', 'globex']);
+    const today = await signIn();
+    assert.deepStrictEqual([today.organizations, [...today.organizationRoles], today.roles], [['acme', 'globex'], [], ['editor']]);
+    fake.state.claims = orgPerson({ acme: ['admin'], globex: ['viewer'] });
+    const after = await signIn();
+    assert.deepStrictEqual([after.organizations, [...after.organizationRoles], after.roles], [['acme', 'globex'], [['acme', ['admin']], ['globex', ['viewer']]], []]);
 });
 
 if (!process.env.TEST_DATABASE_URL) {
@@ -74,7 +128,7 @@ test('with them, /auth/login offers both, and the suite sign-in asks with PKCE, 
     const url = new URL(start.headers.location);
     assert.strictEqual(`${url.origin}${url.pathname}`, `${ISSUER}/protocol/openid-connect/auth`);
     assert.strictEqual(url.searchParams.get('client_id'), 'di-release');
-    assert.strictEqual(url.searchParams.get('scope'), 'openid profile');
+    assert.strictEqual(url.searchParams.get('scope'), 'openid profile organization:*');
     assert.strictEqual(url.searchParams.get('redirect_uri'), `${AUTH.publicBaseUrl}/auth/suite/callback`);
     assert.strictEqual(url.searchParams.get('code_challenge_method'), 'S256');
     for (const p of ['state', 'nonce', 'code_challenge']) assert.match(url.searchParams.get(p), /^[\w-]{20,}$/);
@@ -205,4 +259,40 @@ test('a suite person can open a workspace of their own and is its admin', async 
     const created = await app.inject({ method: 'POST', url: '/tenants', cookies: { sid }, payload: { name: 'Mine' } });
     assert.strictEqual(created.statusCode, 201);
     assert.strictEqual(created.json().role, 'admin');
+});
+
+test('roles per organization: each linked workspace gets the role of its own organization', async (t) => {
+    const { app, fake, link, gina, members } = await setUp(t);
+    await link('acme');
+    const globexId = (await app.inject({ method: 'POST', url: '/tenants', cookies: { sid: gina }, payload: { name: 'Globex' } })).json().tenant.id;
+    assert.strictEqual((await app.inject({ method: 'PUT', url: `/tenants/${globexId}/settings`, cookies: { sid: gina }, payload: { suiteOrganization: 'globex' } })).statusCode, 200);
+    const sub = '00000000-0000-4000-8000-0000000000f1';
+    fake.state.claims = orgPerson({ acme: ['admin'], globex: ['viewer'] }, sub);
+    const { sid } = await suiteSignIn(app, fake);
+    const tenants = (await app.inject({ method: 'GET', url: '/me', cookies: { sid } })).json().tenants;
+    assert.deepStrictEqual(tenants.map((x) => [x.name, x.role]).sort(), [['Acme', 'admin'], ['Globex', 'member']]);
+    assert.deepStrictEqual(await members(), [['gina', 'admin'], ['Person f1', 'admin']]);
+    // The roles move with the organization: admin now in globex only.
+    fake.state.claims = orgPerson({ acme: ['viewer'], globex: ['admin'] }, sub);
+    await suiteSignIn(app, fake);
+    const swapped = (await app.inject({ method: 'GET', url: '/me', cookies: { sid } })).json().tenants;
+    assert.deepStrictEqual(swapped.map((x) => [x.name, x.role]).sort(), [['Acme', 'member'], ['Globex', 'admin']]);
+});
+
+test('roles per organization: a role in another organization gives nothing in this one', async (t) => {
+    const { app, fake, link, members } = await setUp(t);
+    await link('acme');
+    const sub = '00000000-0000-4000-8000-0000000000f2';
+    // A member of acme without a role there, admin in globex (no workspace linked to it).
+    fake.state.claims = orgPerson({ acme: [], globex: ['admin'] }, sub);
+    const { sid } = await suiteSignIn(app, fake);
+    assert.ok(sid);
+    assert.deepStrictEqual(await members(), [['gina', 'admin']]);
+    // Joined with today's token, then the new one without a role in acme: removed.
+    fake.state.claims = person(['editor'], ['acme'], sub);
+    await suiteSignIn(app, fake);
+    assert.deepStrictEqual(await members(), [['gina', 'admin'], ['Person f2', 'member']]);
+    fake.state.claims = orgPerson({ acme: [], globex: ['admin'] }, sub);
+    await suiteSignIn(app, fake);
+    assert.deepStrictEqual(await members(), [['gina', 'admin']]);
 });

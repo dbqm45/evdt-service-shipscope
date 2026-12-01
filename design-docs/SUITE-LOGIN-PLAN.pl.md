@@ -102,6 +102,22 @@ admin GitHub nie połączy instalacji, gdy przełącznik włączono w trakcie (n
 Lista członków oznacza konta GitHub „GitHub — no access while suite-only”, gdy przełącznik jest włączony (`viaSuite` w
 `GET …/members`, dopisane po kroku 3).
 
+## Role per organizacja (2026-12-01, zrobione)
+
+Krok 2 planu `docs/plan-role-per-organizacja.md` w dbqm45/di-identity: logowanie działa z dzisiejszym realmem i po
+przejściu na role z grup organizacji (Keycloak ≥ 26.7).
+
+- Zakres `openid profile organization:*` (działa przed zmianą i po niej, także dla osoby w dwóch organizacjach; nigdy
+  razem z `organization:<alias>`).
+- Claim `organization` to lista aliasów (dziś) albo obiekt po aliasie (potem); `readOrganizations()` w
+  `lib/suite-oidc.js` czyta oba i zbiera per organizacja role `organization[<alias>].resource_access['di-release'].roles`.
+- `suiteRoleIn()` w `lib/suite-members.js`: najemca powiązany z organizacją dostaje rolę z ról **tej** organizacji,
+  gdy token je ma; inaczej (okres przejściowy) z ról w całym realmie (`resource_access`), jak dotąd. Rola z innej
+  organizacji nigdy się nie liczy. Strażnik ostatniego admina bez zmian.
+
+Testy (`server/test/suite-login.test.js`): oba kształty claimu, żądany zakres, admin w `acme` i viewer w `globex` z
+dwoma powiązanymi najemcami (admin i member), role tylko w innej organizacji → brak członkostwa.
+
 ## Ryzyka
 
 - Najemca powiązany z organizacją, której członkowie dostają rolę `admin` w suicie, przejmuje się bez zaproszenia:

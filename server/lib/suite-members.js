@@ -18,6 +18,20 @@ function suiteRole(roles) {
 }
 
 /**
+ * The role a person gets in the workspace linked to `organization`: none unless the token names the organization;
+ * else from the roles the token gives in that very organization when it has some (roles per organization), else,
+ * while the realm still gives roles realm-wide, from those. Roles of another organization never count.
+ *
+ * @param {{ organization: string, organizations: string[], organizationRoles?: Map<string, string[]>, roles: string[] }} input
+ * @returns {'admin'|'member'|null}
+ */
+function suiteRoleIn({ organization, organizations, organizationRoles = new Map(), roles }) {
+    if (!organizations.includes(organization)) return null;
+    const own = organizationRoles.get(organization);
+    return suiteRole(own && own.length ? own : roles);
+}
+
+/**
  * Inserts a person by the suite's `sub`, or refreshes their name. users has no RLS -- it's not tenant data.
  *
  * @param {import('pg').Pool} pool
@@ -36,15 +50,15 @@ async function upsertSuiteUser(pool, { sub, name }) {
 
 /**
  * Sets the person's memberships in every linked workspace their token concerns: the workspaces of the organizations it
- * names (joined, or the role changed to the token's) and the linked workspaces they are already in (left when the
- * token no longer names the organization or gives no role). The last admin of a workspace is never removed or
- * lowered: they stay, and the caller is told.
+ * names (joined, or the role changed to the token's for that organization, `suiteRoleIn()`) and the linked workspaces
+ * they are already in (left when the token no longer names the organization or gives no role). The last admin of a
+ * workspace is never removed or lowered: they stay, and the caller is told.
  *
  * @param {import('pg').Pool} pool
- * @param {{ userId: string, displayName: string, organizations: string[], role: 'admin'|'member'|null }} input
+ * @param {{ userId: string, displayName: string, organizations: string[], organizationRoles?: Map<string, string[]>, roles: string[] }} input
  * @returns {Promise<Array<{ tenantId: string, change: 'joined'|'role_changed'|'removed'|'kept_last_admin' }>>}
  */
-async function syncSuiteMemberships(pool, { userId, displayName, organizations, role }) {
+async function syncSuiteMemberships(pool, { userId, displayName, organizations, organizationRoles = new Map(), roles }) {
     const { rows: named } = await pool.query(
         'SELECT id, suite_organization FROM tenants WHERE suite_organization = ANY($1::text[])',
         [organizations]
@@ -57,7 +71,7 @@ async function syncSuiteMemberships(pool, { userId, displayName, organizations, 
     const tenants = new Map([...named, ...current].map((t) => [t.id, t.suite_organization]));
     const changes = [];
     for (const [tenantId, organization] of tenants) {
-        const want = organizations.includes(organization) ? role : null;
+        const want = suiteRoleIn({ organization, organizations, organizationRoles, roles });
         const change = await withScope(pool, { tenantId }, async (client) => {
             // Lock the tenant's admin rows, as removeMember() does, so the last-admin check holds under concurrency.
             const { rows: admins } = await client.query(
@@ -109,4 +123,4 @@ async function refusedBySuiteOnly(db, { tenantId, user }) {
     return Boolean(rows[0] && rows[0].suite_only);
 }
 
-module.exports = { SuiteOnlyAccessError, refusedBySuiteOnly, suiteRole, upsertSuiteUser, syncSuiteMemberships };
+module.exports = { SuiteOnlyAccessError, refusedBySuiteOnly, suiteRole, suiteRoleIn, upsertSuiteUser, syncSuiteMemberships };
