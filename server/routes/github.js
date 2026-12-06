@@ -5,6 +5,7 @@ const { discoverFlagFiles, previewCodeSource } = require('../lib/flag-discovery'
 const { checkCodeConfig } = require('../lib/flags-logic');
 const { CODE_CONFIG } = require('../schemas/flag-code-config');
 const { requestSync } = require('../lib/webhooks');
+const { setServiceCatalogSource, removeServiceCatalogSource } = require('../lib/service-catalog');
 const {
     listConnections, trackedRepoIdsForAdmin, trackRepo, untrackRepo, resyncRepo, updateRepoSettings, setRepoFlagStance, setRepoServiceRole, setRepoEnvironments, unlinkInstallation,
 } = require('../lib/github-connections');
@@ -251,6 +252,37 @@ function registerGitHubRoutes(app, ctx) {
         if (!done) return reply.code(404).send({ error: 'That repository is not tracked' });
         await requestSync(pool, { source: 'github', keys: [String(repoId)] });
         return done;
+    });
+
+    // The organization's service catalog (AN4, contract 0.33.0): the file in a tracked repo it is read from, read at
+    // that repo's next sync (queued here). Its services decide each repo's role for the "FE on, BE off" warning.
+    // The path has the contract's `repos[].path` shape (relative, no `..`, no wildcards) and a YAML or JSON name.
+    const CATALOG_PATH = '^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))[^\\\\*?]+\\.(?:ya?ml|json)$';
+    app.put('/tenants/:tenantId/github/service-catalog', {
+        preHandler: requireUser,
+        schema: {
+            params: tenantParams,
+            body: {
+                type: 'object', required: ['repoId', 'path'], additionalProperties: false,
+                properties: { repoId: { type: 'integer', minimum: 1 }, path: { type: 'string', minLength: 1, maxLength: 300, pattern: CATALOG_PATH } },
+            },
+        },
+    }, async (request, reply) => {
+        const done = await setServiceCatalogSource(pool, {
+            tenantId: request.params.tenantId, actorUserId: request.user.id, repoId: request.body.repoId, path: request.body.path,
+        });
+        if (!done) return reply.code(404).send({ error: 'That repository is not tracked' });
+        await requestSync(pool, { source: 'github', keys: [String(done.repoId)] });
+        return done;
+    });
+
+    app.delete('/tenants/:tenantId/github/service-catalog', {
+        preHandler: requireUser,
+        schema: { params: tenantParams },
+    }, async (request, reply) => {
+        const removed = await removeServiceCatalogSource(pool, { tenantId: request.params.tenantId, actorUserId: request.user.id });
+        if (!removed) return reply.code(404).send({ error: 'No service catalog is set' });
+        return reply.code(204).send();
     });
 
     // Setting up flags in code (lib/flag-discovery.js): files that look like flags files, and how a reading would come

@@ -13,7 +13,7 @@ const AUDIT_EVENT_KINDS = [
     'workspace_created', 'retention_changed', 'insights_changed',
     'invitation_created', 'invitation_revoked', 'member_joined', 'member_removed', 'member_left', 'member_role_changed', 'suite_organization_changed', 'suite_only_changed',
     'github_linked', 'github_unlinked', 'repo_tracked', 'repo_untracked', 'repo_settings_changed', 'repo_environments_changed', 'repo_resynced',
-    'repo_flag_stance_changed', 'repo_role_changed',
+    'repo_flag_stance_changed', 'repo_role_changed', 'service_catalog_set', 'service_catalog_removed',
     'flag_source_created', 'flag_source_updated', 'flag_source_deleted', 'ingest_token_created', 'ingest_token_revoked', 'service_token_created', 'service_token_revoked',
     'flag_details_changed', 'flag_link_accepted', 'flag_link_dismissed',
     'jira_site_selected', 'jira_flag_link_changed', 'jira_release_link_changed', 'event_subscription_added', 'event_subscription_removed', 'jira_boards_changed', 'jira_board_changed',

@@ -75,6 +75,7 @@ test('an admin connects the GitHub App and chooses tracked repos', async (t) => 
     assert.deepStrictEqual(connections.json(), {
         installations: [{ installationId: ACME, accountLogin: 'acme', accountType: 'Organization' }],
         repos: [],
+        serviceCatalog: null,
     });
 
     const listUrl = `/tenants/${tenantId}/github/installations/${ACME}/repositories`;
@@ -91,7 +92,7 @@ test('an admin connects the GitHub App and chooses tracked repos', async (t) => 
     const after = (await app.inject({ method: 'GET', url: listUrl, cookies: { sid: alice } })).json().repositories;
     assert.deepStrictEqual(after.filter((r) => r.tracked).map((r) => r.fullName), ['acme/repo-104']);
     assert.deepStrictEqual((await app.inject({ method: 'GET', url: `/tenants/${tenantId}/github`, cookies: { sid: alice } })).json().repos,
-        [{ repoId: 70_104, fullName: 'acme/repo-104', installationId: ACME, lastSyncedAt: null, lastSyncError: null, workItemsError: null, rateLimitedUntil: null, deployments: 0, versionFile: null, flagStance: 'unknown', serviceRole: null, envMap: {}, seenEnvironments: [], driftIgnorePaths: [] }]);
+        [{ repoId: 70_104, fullName: 'acme/repo-104', installationId: ACME, lastSyncedAt: null, lastSyncError: null, workItemsError: null, rateLimitedUntil: null, deployments: 0, versionFile: null, flagStance: 'unknown', serviceRole: null, catalog: null, envMap: {}, seenEnvironments: [], driftIgnorePaths: [] }]);
 
     // Whether the repo uses feature flags: admins only, `unknown` or `none`.
     const stance = (sid, repoId, flagStance) => app.inject({ method: 'PUT', url: `/tenants/${tenantId}/github/repos/${repoId}/flag-stance`, cookies: { sid }, payload: { flagStance } });
@@ -218,7 +219,7 @@ test('unlinking an installation also stops tracking its repos', async (t) => {
     await app.inject({ method: 'PUT', url: `/tenants/${tenantId}/github/repos/70001`, cookies: { sid: alice }, payload: { installationId: ACME } });
 
     assert.strictEqual((await app.inject({ method: 'DELETE', url: `/tenants/${tenantId}/github/installations/${ACME}`, cookies: { sid: alice } })).statusCode, 204);
-    assert.deepStrictEqual((await app.inject({ method: 'GET', url: `/tenants/${tenantId}/github`, cookies: { sid: alice } })).json(), { installations: [], repos: [] });
+    assert.deepStrictEqual((await app.inject({ method: 'GET', url: `/tenants/${tenantId}/github`, cookies: { sid: alice } })).json(), { installations: [], repos: [], serviceCatalog: null });
     assert.strictEqual((await app.inject({ method: 'DELETE', url: `/tenants/${tenantId}/github/installations/${ACME}`, cookies: { sid: alice } })).statusCode, 404);
 });
 

@@ -119,7 +119,7 @@ changelog entry by hand outside a `chore(release)` PR.
 
 Deployed to Render per `context/foundation/infrastructure.md`: `render.yaml` builds both the Web Service and the
 Background Worker from the repo root (`npm ci --prefix server`, `node server/web.js`), not `rootDir: server`, which
-would hide `docs/` from the Web Service. Migrations (`server/migrations/001`–`052`, applied by the hand-rolled
+would hide `docs/` from the Web Service. Migrations (`server/migrations/001`–`053`, applied by the hand-rolled
 `lib/migrate.js`) run as each service's `preDeployCommand` under an advisory lock (`test/render-blueprint.test.js`).
 Outside Render: `Dockerfile` (one image, `server/web.js` by default, `server/worker.js` for the worker) and
 `compose.yaml` (Postgres with the non-superuser `shipscope_app` from `deploy/postgres-init.sql`, a one-shot
@@ -139,7 +139,7 @@ New rules go into the pure file; the I/O file orchestrates.
 
 **Tenant isolation (RLS).** Every query on an RLS table — the list is `RLS_TABLES` in `lib/scope.js` (memberships,
 invitations, github_installations, tracked_repos, deployments, issue_deployments, flag_sources, flag_source_repos, flag_source_envs, ingest_tokens, flags,
-flag_values, flag_value_history, jira_connections, jira_boards, jira_pis, jira_issues, audit_events, endpoint_tests, jira_access_grants, release_lines, flag_commit_links, work_items, release_plans, event_subscriptions, event_state, event_outbox, service_tokens, pdi_connections) — must run inside
+flag_values, flag_value_history, jira_connections, jira_boards, jira_pis, jira_issues, audit_events, endpoint_tests, jira_access_grants, release_lines, flag_commit_links, work_items, release_plans, event_subscriptions, event_state, event_outbox, service_tokens, pdi_connections, service_catalogs) — must run inside
 `withScope()`, which sets `app.current_tenant_id`/`app.current_user_id` with transaction-local
 `set_config(..., true)`. An unscoped read returns zero rows; an unscoped write is an RLS error.
 `lib/withscope-guard.js` (`server/test/withscope-guard.test.js`) fails on any `pool.query(...)` in `server/lib/`
@@ -432,6 +432,22 @@ flag in `NODE_OPTIONS` or argv replaces it) and log one warning naming the flag 
   on `JIRA_REVOKED_MESSAGE`/`JIRA_UNREADABLE_MESSAGE`, else error) the worst state, summed scope, first connection,
   latest sync, `places`; errors are fixed phrases, never stored text; no tokens, ids, URLs, e-mails. Checked against the
   pinned `schemas/connections-summary.v0.32.0.schema.json` (`server/test/suite-connections.test.js`).
+- **Service catalog** (AN4, contract 0.33.0, `lib/service-catalog.js`, pure rules in `lib/service-catalog-model.js`;
+  migration `053`, `service_catalogs`, RLS, one per workspace, cascade from `tracked_repos`): an admin chooses a tracked
+  repo and a YAML/JSON file in it (`PUT/DELETE …/github/service-catalog`, the contract's `repos[].path` shape, audited
+  `service_catalog_set`/`_removed`, Settings → GitHub `ServiceCatalogCard()`); the route queues that repo's sync, and
+  `syncRepo()` calls `refreshServiceCatalog()` last: the newest commit touching the file (unchanged = one request), read
+  with `parseDocumentFile()`, checked by `checkCatalog()` against the pinned `schemas/service-catalog.v0.33.0.schema.json`
+  (a 1:1 copy from tag `contract-v0.33.0`; `json-schema-lite` gained `uniqueItems` for it), the reference rules
+  (`referenceProblems()`, as di-contract's and pdi's) and the workspace's `suite_organization` when linked. A bad file
+  or a GitHub failure is `service_catalogs.error` and keeps the last good catalog; a catalog of another organization is
+  dropped. `servicesOfRepo()` (repos matched case-insensitively, `path` ignored: ShipScope cannot see it in a
+  deployment) and `repoRole()`: the one frontend/backend kind among a repo's services wins over `service_role`; both
+  kinds = no role (`reason: 'mixed'`), never guessed; a repo the catalog does not name keeps `service_role`. The
+  dashboard's `componentsOrder[]` gets that `serviceType` and, for a named repo, `services` (owner and deputy by name
+  only, never a suite id), shown in the matrix name's tooltip (`componentTitleText()`); `GET …/github` carries
+  `serviceCatalog` and each repo's `catalog`, and the pencil shows the services instead of the Role choice. The owner
+  is information, not a permission. Part of the core, not of the pdi layer (`server/test/service-catalog.test.js`).
 - **Connection with pdi** (`lib/pdi-connection.js`, migration `044`, `pdi_connections`, RLS; design-docs/PDI-CONNECTION-PLAN.pl.md,
   step 1 of the decision "ShipScope bez pdi i z pdi"): Settings → Integrations → pdi
   (`renderPdi()`); `POST …/pdi-connection { receiverUrl }` (admin, 409 when active; in local mode the receiver may be on
@@ -565,7 +581,8 @@ The `FALLBACK` sample data has the same shape.
   `componentsOrder[].serviceType` is `FE` on or partial while one typed `BE` is off or `absent`, each
   `{ frontend, backend, backendGate }`, shown as a red outline and `ICONS.warn` on the pill (`StatusPill({ alert })`)
   with `mismatchText()` in the tooltip and the open row. `serviceType` comes from `tracked_repos.service_role`
-  (migration `025`, `PUT …/github/repos/:repoId/role`, Settings → GitHub pencil → Role; null = no warning).
+  (migration `025`, `PUT …/github/repos/:repoId/role`, Settings → GitHub pencil → Role; null = no warning), unless
+  the service catalog names the repo (AN4, below): then its services' kind decides.
 
 ## Frontend (`docs/`)
 

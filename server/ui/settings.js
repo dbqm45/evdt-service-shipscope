@@ -764,6 +764,60 @@ const FLAG_STANCE_CHOICES = { unknown: 'Not set (a flag source covers it, or not
 // Whether a repo is a frontend or a backend (tracked_repos.service_role): the dashboard warns when an issue's flag is
 // on in a frontend while a backend it needs has it off ("FE on, BE off").
 const SERVICE_ROLE_CHOICES = { '': 'Not set', frontend: 'Frontend (what users see)', backend: 'Backend (APIs, services)' };
+// Why the service catalog leaves a repo without a role (lib/service-catalog-model.js repoRole()).
+const CATALOG_ROLE_REASONS = {
+    mixed: 'its services are both frontend and backend, so no warning is given for it',
+    other: 'none of its services is a frontend or a backend',
+};
+
+/** One catalog service: `charging-app (frontend): Anna, deputy Marek`. */
+function catalogServiceLine(s){
+    const kind = s.kind ? ` (${s.kind})` : '';
+    const status = s.status === 'deprecated' ? ' [deprecated]' : '';
+    const deputy = s.deputy ? `, deputy ${s.deputy.name}` : '';
+    return `${s.service}${kind}${status}: ${s.owner ? s.owner.name : '?'}${deputy}`;
+}
+
+/** The repo's role: the catalog's when it names the repo (read only here), else the admin's choice. */
+function RepoRoleField(r){
+    if (!r.catalog) {
+        return html`<label>Role <select name="serviceRole">${Object.entries(SERVICE_ROLE_CHOICES).map(([value, label]) => html`<option value="${value}" ${value === (r.serviceRole || '') ? raw('selected') : ''}>${label}</option>`)}</select></label>`;
+    }
+    const role = r.catalog.role ? `${r.catalog.role}, from the service catalog` : `not set: ${CATALOG_ROLE_REASONS[r.catalog.reason] || 'see the service catalog'}`;
+    return html`<div class="settings-catalog-services"><p><strong>Role</strong> ${role}</p>
+        <p class="settings-hint">Services in this repository (service catalog; owners are information, not a permission):</p>
+        <ul>${r.catalog.services.map((s) => html`<li>${catalogServiceLine(s)}</li>`)}</ul></div>`;
+}
+
+/**
+ * The organization's service catalog (AN4): which tracked repo and file it is read from, and what was read. Admins
+ * choose it; everyone sees its state.
+ *
+ * @param {{ catalog: object|null, repos: object[], admin: boolean }} props
+ */
+function ServiceCatalogCard({ catalog, repos, admin }){
+    const title = 'Service catalog';
+    const about = html`<p class="settings-hint">One file the organization keeps in a repository (suite contract 0.33.0): service → owner and deputy → dependencies → repositories. Its services set each repository's role for the "frontend on, backend off" warning; repositories it does not name keep the role set here.</p>`;
+    let state = html`<p class="settings-hint">Not set: roles are set per repository.</p>`;
+    if (catalog) {
+        const read = catalog.readAt
+            ? html`<span class="settings-sync ok">${catalog.services} service${catalog.services === 1 ? '' : 's'} of ${catalog.organization}, read ${fmtDateTime(catalog.readAt)}</span>`
+            : html`<span class="settings-sync warn">not read yet</span>`;
+        const error = catalog.error ? html`<div><span class="settings-sync fail" title="${catalog.error}">not taken: ${catalog.error}</span>${catalog.readAt ? html` <span class="settings-hint">(the last good catalog still applies)</span>` : ''}</div>` : '';
+        state = html`<p><span class="mono">${catalog.fullName}: ${catalog.path}</span> ${read}</p>${error}`;
+    }
+    if (!admin) {
+        return Card({ title, body: html`${about}${state}` });
+    }
+    const chosen = catalog ? catalog.repoId : null;
+    const form = repos.length ? html`<form class="settings-form" data-action="save-service-catalog">
+        <label>Repository <select name="repoId">${repos.map((r) => html`<option value="${r.repoId}" ${r.repoId === chosen ? raw('selected') : ''}>${r.fullName}</option>`)}</select></label>
+        <label>File <input name="path" required maxlength="300" placeholder="service-catalog.yaml" value="${catalog ? catalog.path : 'service-catalog.yaml'}"></label>
+        <button type="submit" class="btn btn-primary">${catalog ? 'Save' : 'Read the catalog'}</button>
+        ${catalog ? html`<button type="button" class="btn btn-danger" data-action="remove-service-catalog">Stop using the catalog</button>` : ''}</form>`
+        : html`<p class="settings-hint">Track the repository that holds the catalog first.</p>`;
+    return Card({ title, body: html`${about}${state}${form}` });
+}
 
 /** @param {{ enabled: boolean, webhooks: boolean, github: { installations: object[], repos: object[] }|null, installationRepos: object, admin: boolean, picker?: boolean, editing?: number|null }} props */
 function renderGitHub({ enabled, webhooks, github, installationRepos, admin, picker = false, editing = null, sources = null, wizard = { draft: {}, found: null, preview: null }, pdi = false }){
@@ -804,7 +858,7 @@ function renderGitHub({ enabled, webhooks, github, installationRepos, admin, pic
             <label>Paths not counted as drift (one per line) <textarea name="driftIgnorePaths" placeholder=".github/&#10;README.md">${(r.driftIgnorePaths || []).join('\n')}</textarea></label>
             ${EnvironmentMapFields(r)}
             <label>Feature flags <select name="flagStance">${Object.entries(FLAG_STANCE_CHOICES).map(([value, label]) => html`<option value="${value}" ${value === (r.flagStance || 'unknown') ? raw('selected') : ''}>${label}</option>`)}</select></label>
-            <label>Role <select name="serviceRole">${Object.entries(SERVICE_ROLE_CHOICES).map(([value, label]) => html`<option value="${value}" ${value === (r.serviceRole || '') ? raw('selected') : ''}>${label}</option>`)}</select></label>
+            ${RepoRoleField(r)}
             <button type="submit" class="btn btn-primary">Save</button>
             <button type="button" class="btn" data-action="edit-repo" data-repo-id="${r.repoId}">Cancel</button>
             <button type="button" class="btn" data-action="resync-repo" data-repo-id="${r.repoId}" title="Drop its stored deployments and read them from GitHub again">Sync deployments again</button></form>
@@ -814,7 +868,8 @@ function renderGitHub({ enabled, webhooks, github, installationRepos, admin, pic
         ? Card({ cls: 'flush', body: html`<table class="settings-table settings-repos"><thead><tr><th>Repository</th><th>Version file</th><th>Ignored for drift</th><th>Last sync</th><th>Flags</th>${admin ? html`<th></th>` : ''}</tr></thead><tbody>${rows}</tbody></table>` })
         : Card({ body: html`<p class="settings-hint">No repository tracked yet.${admin && github.installations.length ? ' Click Track repository to choose one.' : ''}</p>` });
     return page(html`${cards.length ? cards : Card({ body: html`<p class="settings-hint">No installation linked yet.</p>` })}
-        ${admin && picker && github.installations.length ? TrackPicker(github.installations, installationRepos) : ''}${table}`, action);
+        ${admin && picker && github.installations.length ? TrackPicker(github.installations, installationRepos) : ''}${table}
+        ${ServiceCatalogCard({ catalog: github.serviceCatalog || null, repos: github.repos, admin })}`, action);
 }
 
 function BoardRow(board, admin){
@@ -1249,6 +1304,8 @@ const AUDIT_EVENT_LABELS = {
     repo_tracked: 'started tracking', repo_untracked: 'stopped tracking', repo_settings_changed: 'changed version and drift settings of',
     repo_environments_changed: 'changed the environments of', repo_resynced: 'read the deployments again of', repo_flag_stance_changed: 'changed whether flags are used in',
     repo_role_changed: 'changed the role of',
+    service_catalog_set: 'set the service catalog to',
+    service_catalog_removed: 'stopped using the service catalog',
     flag_source_created: 'added the flag source', flag_source_updated: 'changed the flag source', flag_source_deleted: 'deleted the flag source',
     ingest_token_created: 'created a token for', ingest_token_revoked: 'revoked a token of',
     flag_details_changed: 'edited the flag', flag_link_accepted: 'linked the suggested issue', flag_link_dismissed: 'dismissed the suggested issue',
@@ -1739,6 +1796,18 @@ const actions = {
         await api('POST', tenantPath(`/github/repos/${data.repoId}/resync`));
         settingsState.editingRepo = null;
         return { section: 'github', ok: 'Deployments are read again with the next sync.' };
+    },
+    'save-service-catalog': async (form) => {
+        const values = formValues(form);
+        await api('PUT', tenantPath('/github/service-catalog'), { repoId: Number(values.repoId), path: values.path.trim() });
+        return { section: 'github', ok: 'The service catalog is read with that repository\'s next sync, within a minute.' };
+    },
+    'remove-service-catalog': async () => {
+        if (!confirmed('Stop using the service catalog? Repositories go back to the roles set here.')) {
+            return null;
+        }
+        await api('DELETE', tenantPath('/github/service-catalog'));
+        return { section: 'github', ok: 'The service catalog is no longer used.' };
     },
     'unlink-installation': async (el, data) => {
         if (!confirmed('Unlink this installation and stop tracking its repositories? The App stays installed on GitHub.')) {

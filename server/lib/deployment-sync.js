@@ -7,6 +7,7 @@ const { ENV_ORDER, computeEnvDrift } = require('./env-drift');
 const { MAX_RUN_LOOKUPS, createCaches, resolveManual, resolveDisplayName } = require('./deployment-people');
 const { refreshCodeFlags } = require('./code-flags');
 const { refreshWorkItems } = require('./work-items');
+const { refreshServiceCatalog } = require('./service-catalog');
 const { pdiLayer } = require('./pdi-layer');
 
 /**
@@ -443,7 +444,9 @@ async function syncRepo({ pool, token, tenantId, repo, fetch: fetchFn = fetch, n
     // Only for workspaces connected with pdi (the pdi layer, design-docs/PDI-GATE-PLAN.pl.md): no requests otherwise.
     const pdiActive = await withScope(pool, { tenantId }, async (client) => (await pdiLayer(client, { tenantId })).active);
     const workItems = pdiActive ? await refreshWorkItems({ pool, token, tenantId, repo, fetch: fetchFn, log }) : { skipped: 'no connection with pdi' };
-    return { ...written, driftRecomputed, codeFlags, workItems };
+    // The organization's service catalog (AN4), when this is the repo it lives in. Never fails the sync.
+    const serviceCatalog = await refreshServiceCatalog({ pool, token, tenantId, repo, fetch: fetchFn, log });
+    return { ...written, driftRecomputed, codeFlags, workItems, serviceCatalog };
 }
 
 /**

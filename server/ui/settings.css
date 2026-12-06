@@ -155,3 +155,5 @@
 .settings-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
 .settings-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .settings-repo-flags { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line, rgba(127, 127, 127, 0.25)); }
+.settings-catalog-services p { margin: 0 0 4px; }
+.settings-catalog-services ul { margin: 4px 0 0 18px; padding: 0; font-size: 13px; }

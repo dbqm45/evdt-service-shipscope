@@ -1,6 +1,8 @@
 const { withScope } = require('./scope');
 const { assertAdmin, roleOf, TenantNotFoundError } = require('./tenants');
 const { recordAuditEvent } = require('./audit-log');
+const { readServiceCatalog } = require('./service-catalog');
+const { servicesOfRepo, repoRole } = require('./service-catalog-model');
 
 /** No installation with that id is linked to this tenant (or the repo isn't tracked). */
 class InstallationNotFoundError extends Error {}
@@ -53,7 +55,7 @@ async function linkInstallation(pool, { tenantId, actorUserId, installation }) {
  *
  * @param {import('pg').Pool} pool
  * @param {{ tenantId: string, actorUserId: string }} input
- * @returns {Promise<{ installations: Array<{ installationId: number, accountLogin: string, accountType: string }>, repos: Array<{ repoId: number, fullName: string, installationId: number, lastSyncedAt: Date|null, lastSyncError: string|null, workItemsError: string|null, rateLimitedUntil: Date|null, deployments: number, versionFile: string|null, flagStance: 'unknown'|'none', serviceRole: 'frontend'|'backend'|null, envMap: Record<string, string>, seenEnvironments: string[], driftIgnorePaths: string[] }> }>}
+ * @returns {Promise<{ installations: Array<{ installationId: number, accountLogin: string, accountType: string }>, repos: Array<{ repoId: number, fullName: string, installationId: number, lastSyncedAt: Date|null, lastSyncError: string|null, workItemsError: string|null, rateLimitedUntil: Date|null, deployments: number, versionFile: string|null, flagStance: 'unknown'|'none', serviceRole: 'frontend'|'backend'|null, catalog: null|{ services: object[], role: 'frontend'|'backend'|null, reason?: string }, envMap: Record<string, string>, seenEnvironments: string[], driftIgnorePaths: string[] }>, serviceCatalog: null|{ repoId: number, fullName: string, path: string, ref: string|null, error: string|null, readAt: Date|null, organization: string|null, updatedAt: string|null, services: number } }>}
  */
 async function listConnections(pool, { tenantId, actorUserId }) {
     return withScope(pool, { tenantId }, async (client) => {
@@ -71,8 +73,21 @@ async function listConnections(pool, { tenantId, actorUserId }) {
              WHERE r.tenant_id = $1 ORDER BY r.full_name`,
             [tenantId]
         );
+        const source = await readServiceCatalog(client, tenantId);
+        const catalog = source ? source.catalog : null;
+        const catalogOf = (fullName) => {
+            const services = servicesOfRepo(catalog, fullName);
+            if (!services.length) return null;
+            const { role, reason } = repoRole(services, null);
+            return { services, role, ...(reason && { reason }) };
+        };
         return {
             installations: installations.map(toInstallation),
+            // AN4: where the catalog is read from and what was read (lib/service-catalog.js); null = none chosen.
+            serviceCatalog: source && {
+                repoId: source.repoId, fullName: source.fullName, path: source.path, ref: source.ref, error: source.error, readAt: source.readAt,
+                organization: catalog ? catalog.organization : null, updatedAt: catalog ? catalog.updated_at : null, services: catalog ? catalog.services.length : 0,
+            },
             repos: repos.map((r) => ({
                 repoId: Number(r.repo_id),
                 fullName: r.full_name,
@@ -86,6 +101,8 @@ async function listConnections(pool, { tenantId, actorUserId }) {
                 versionFile: r.version_file,
                 flagStance: r.flag_stance,
                 serviceRole: r.service_role,
+                // AN4: the catalog's services in this repo and the role they give it (wins over serviceRole), else null.
+                catalog: catalogOf(r.full_name),
                 envMap: r.env_map,
                 seenEnvironments: r.seen_environments,
                 driftIgnorePaths: r.drift_ignore_paths,

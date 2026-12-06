@@ -36,6 +36,20 @@ function envCardHeaderHtml(env, envIndex, components){
     return EnvCardHeader({ env, icon: barsIcon(ENV_BAR_COUNT[env]), serviceCount: components.length, note: rightNoteHtml });
 }
 
+/** The name's tooltip: the repo and, when the service catalog (AN4) names it, each service with its owner
+ *  (`charging-app: Anna, deputy Marek`) — information, not a permission. */
+function componentTitleText(meta){
+    if (!meta) {
+        return '';
+    }
+    const lines = meta.description ? [meta.description] : [];
+    for (const s of meta.services || []) {
+        const deputy = s.deputy && s.deputy.name ? `, deputy ${s.deputy.name}` : '';
+        lines.push(`${s.service}${s.status === 'deprecated' ? ' [deprecated]' : ''}: ${s.owner && s.owner.name ? s.owner.name : '?'}${deputy}`);
+    }
+    return lines.join('\n');
+}
+
 /** One `.comp-row` for a component in one env card: name + avatar, and — when there's a deploy — version,
  *  relative time and drift notes; clicking it jumps to that component/env in the deployment history. */
 function buildComponentRow(comp, env){
@@ -48,7 +62,7 @@ function buildComponentRow(comp, env){
     const nameProps = {
         name: comp,
         kind: componentKind(comp),
-        description: meta && meta.description ? meta.description : '',
+        description: componentTitleText(meta),
         flagsNotTracked: !!meta && meta.featureFlagsIncluded === false,
     };
 
