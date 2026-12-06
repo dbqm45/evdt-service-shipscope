@@ -7,6 +7,12 @@ dashboard, nie publikowany pakiet), dlatego wpisy są pogrupowane według dat. I
 ShipScope, znajdują się w `README.pl.md`, pełne techniczne odniesienie w `CLAUDE.md` (po angielsku), a
 wyjaśnienie sposobu liczenia poszczególnych wartości/badge'y w `FAQ.pl.md`.
 
+## [0.2.81] - 2026-12-06
+
+### Nowe
+
+- **server:** read the service catalog for repo roles and owners (#151)
+
 ## [0.2.80] - 2026-12-06
 
 ### Nowe
