@@ -1,12 +1,12 @@
 // A JSON Schema check for the pinned copies of the suite contract's schemas (dbqm45/di-contract, formerly in pdi) (schemas/release-plan.v0.32.0.schema.json, and
-// the envelope and payload definitions of schemas/event.v0.32.0.schema.json, lib/release-events-model.js checkEvent(), and schemas/connections-summary.v0.32.0.schema.json, test/suite-connections.test.js),
+// the envelope and payload definitions of schemas/event.v0.32.0.schema.json, lib/release-events-model.js checkEvent(), and schemas/connections-summary.v0.32.0.schema.json, test/suite-connections.test.js, and schemas/service-catalog.v0.33.0.schema.json, lib/service-catalog-model.js),
 // without a new dependency: exactly the keywords those copies use, enforced. KNOWN_KEYWORDS is the list;
-// test/release-plans.test.js and test/suite-connections.test.js walk the pinned schemas and fail on any keyword not in it, so a newer schema copied in
+// test/release-plans.test.js, test/suite-connections.test.js and test/service-catalog.test.js walk the pinned schemas and fail on any keyword not in it, so a newer schema copied in
 // with a keyword this does not enforce stops the tests instead of letting a bad file through.
 
 // Annotations ($schema, $id, title, description, default, format: the date fields also carry a pattern) are not checks.
 // $defs holds definitions; $ref points at one of them (`#/$defs/<name>`, the only form the contract uses).
-const KNOWN_KEYWORDS = ['$schema', '$id', 'title', 'description', 'default', 'format', '$defs', '$ref', 'type', 'required', 'properties', 'additionalProperties', 'items', 'minItems', 'maxItems', 'minLength', 'maxLength', 'minimum', 'maximum', 'pattern', 'enum'];
+const KNOWN_KEYWORDS = ['$schema', '$id', 'title', 'description', 'default', 'format', '$defs', '$ref', 'type', 'required', 'properties', 'additionalProperties', 'items', 'minItems', 'maxItems', 'uniqueItems', 'minLength', 'maxLength', 'minimum', 'maximum', 'pattern', 'enum'];
 
 const typeOf = (v) => (Array.isArray(v) ? 'array' : v === null ? 'null' : Number.isInteger(v) ? 'integer' : typeof v);
 const TYPE_WORDS = { object: 'an object', array: 'a list', string: 'text', integer: 'a whole number', number: 'a number', boolean: 'true or false' };
@@ -51,6 +51,8 @@ function validate(schema, value) {
         if (Array.isArray(v)) {
             if (s.minItems !== undefined && v.length < s.minItems) errors.push(`${where}: at least ${s.minItems} item${s.minItems === 1 ? '' : 's'}`);
             if (s.maxItems !== undefined && v.length > s.maxItems) errors.push(`${where}: at most ${s.maxItems} item${s.maxItems === 1 ? '' : 's'}`);
+            // Only lists of scalars use it in the contract (`depends_on`); objects compare by their JSON.
+            if (s.uniqueItems === true && new Set(v.map((x) => JSON.stringify(x))).size !== v.length) errors.push(`${where}: has the same item more than once`);
             if (s.items) v.forEach((item, i) => check(s.items, item, `${at}[${i}]`));
         }
         if (typeOf(v) === 'object') {

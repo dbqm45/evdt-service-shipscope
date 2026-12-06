@@ -5,6 +5,8 @@ const { CHANGES_KEY, CHANGES_LABEL, workItemIssues } = require('./work-items-mod
 const { roleOf, TenantNotFoundError } = require('./tenants');
 const { readDashboardFlags } = require('./flags');
 const { readDashboardJira } = require('./jira-sync');
+const { readServiceCatalog } = require('./service-catalog');
+const { servicesOfRepo, repoRole } = require('./service-catalog-model');
 
 /**
  * Everything the dashboard (docs/app-*.js) loads, for one tenant, in the exact shapes of the file-based
@@ -153,6 +155,8 @@ async function readDashboardData(client, { tenantId, pdi = true }) {
         [tenantId]
     );
     const names = componentNames(repos);
+    const catalogSource = await readServiceCatalog(client, tenantId);
+    const catalog = catalogSource ? catalogSource.catalog : null;
     const { rows: deployments } = await client.query(
         'SELECT * FROM deployments WHERE tenant_id = $1 ORDER BY deployed_at DESC, deployment_id DESC',
         [tenantId]
@@ -221,16 +225,23 @@ async function readDashboardData(client, { tenantId, pdi = true }) {
         jiraIndex,
         issueStatusIndex,
         issueDeployments,
-        componentsOrder: repos.map((r) => ({
-            name: names.get(Number(r.repo_id)),
-            description: r.full_name,
-            // The admin's role for the repo (migration 025): FE/BE, as the file-based components.json had it.
-            serviceType: r.service_role === 'frontend' ? 'FE' : r.service_role === 'backend' ? 'BE' : null,
-            featureFlagsIncluded: null,
-            application: null,
-            // ADR-003: tracked (a source covers it), none (declared: no flags) or unknown (nobody said).
-            flagCoverage: coveredComponents.has(names.get(Number(r.repo_id))) ? 'tracked' : r.flag_stance === 'none' ? 'none' : 'unknown',
-        })),
+        componentsOrder: repos.map((r) => {
+            // AN4: the catalog's services in the repo decide its role; a repo the catalog does not name keeps the
+            // admin's (migration 025). FE/BE, as the file-based components.json had it.
+            const services = servicesOfRepo(catalog, r.full_name);
+            const { role } = repoRole(services, r.service_role);
+            return {
+                name: names.get(Number(r.repo_id)),
+                description: r.full_name,
+                serviceType: role === 'frontend' ? 'FE' : role === 'backend' ? 'BE' : null,
+                featureFlagsIncluded: null,
+                application: null,
+                // ADR-003: tracked (a source covers it), none (declared: no flags) or unknown (nobody said).
+                flagCoverage: coveredComponents.has(names.get(Number(r.repo_id))) ? 'tracked' : r.flag_stance === 'none' ? 'none' : 'unknown',
+                // Only for a repo the catalog names: its services with their owners' names, information only.
+                ...(services.length && { services }),
+            };
+        }),
         lastSyncedAt: synced.length ? synced[0].toISOString() : null,
         jiraBrowseUrl,
         releasePlan,

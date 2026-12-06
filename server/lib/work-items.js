@@ -179,4 +179,4 @@ async function readReleasePlans(client, tenantId) {
     return rows.map((r) => r.plan);
 }
 
-module.exports = { refreshWorkItems, readWorkItems, readReleasePlans, listChangeIssues, CHANGES_KEY, WORK_ITEMS_VERSION };
+module.exports = { refreshWorkItems, readWorkItems, readReleasePlans, listChangeIssues, fileText, CHANGES_KEY, WORK_ITEMS_VERSION, MAX_FILE_BYTES };

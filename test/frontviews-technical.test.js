@@ -248,6 +248,22 @@ test('buildComponentRow: not deployed row escapes name, description and shows th
     assert.ok(row.innerHTML.length > plain.innerHTML.length);
 });
 
+test('buildComponentRow: the name\'s tooltip names the catalog\'s services and their owners (AN4), escaped', () => {
+    const { run, setState } = loadApp();
+
+    setState({ componentsOrder: [{ name: 'ev-platform', description: 'acme/ev-platform', services: [
+        { service: 'charging-sessions', kind: 'backend', status: 'active', owner: { name: 'Marek' }, deputy: null },
+        { service: 'document-processing', kind: 'worker', status: 'deprecated', owner: { name: EVIL }, deputy: { name: 'Ola' } },
+    ] }] });
+    const row = run("buildComponentRow('ev-platform', 'qa')");
+
+    assert.equal(run("componentTitleText(componentMeta('ev-platform'))"),
+        `acme/ev-platform\ncharging-sessions: Marek\ndocument-processing [deprecated]: ${EVIL}, deputy Ola`);
+    assert.ok(row.innerHTML.includes('charging-sessions: Marek'));
+    assert.ok(!row.innerHTML.includes(EVIL), 'an owner\'s name from the catalog is escaped');
+    assert.equal(run('componentTitleText(null)'), '');
+});
+
 test('buildComponentRow: deployed row with link, drift notes and click handler', () => {
     const { run, setState, el } = loadApp();
 

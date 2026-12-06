@@ -533,6 +533,59 @@ test('invitation page: what an invitee sees -- join, already a member, or a link
     }
 });
 
+test('settings page: GitHub -- the service catalog (AN4): its source and state, and the role it gives a repo', async (t) => {
+    const repos = [
+        { repoId: 1, fullName: 'ck/platform-docs', installationId: 7, catalog: null, serviceRole: null },
+        { repoId: 2, fullName: 'ck/charging-app', installationId: 7, serviceRole: 'backend', catalog: { role: 'frontend', services: [{ service: 'charging-app', kind: 'frontend', status: 'active', owner: { name: '<Anna>' }, deputy: { name: 'Marek' } }] } },
+        { repoId: 3, fullName: 'ck/mono', installationId: 7, serviceRole: null, catalog: { role: null, reason: 'mixed', services: [{ service: 'web', kind: 'frontend', owner: { name: 'Ola' }, deputy: null }, { service: 'api', kind: 'backend', status: 'deprecated', owner: { name: 'Ewa' }, deputy: null }] } },
+    ];
+    const github = { installations: [{ installationId: 7, accountLogin: 'ck', accountType: 'Organization' }], repos, serviceCatalog: null };
+    const none = str(ui.renderGitHub({ enabled: true, github, installationRepos: {}, admin: true }));
+    assert.match(none, /<h2>Service catalog<\/h2>/);
+    assert.match(none, /Not set: roles are set per repository\./);
+    assert.match(none, /data-action="save-service-catalog"[\s\S]*<option value="1" >ck\/platform-docs<\/option>[\s\S]*value="service-catalog\.yaml"[\s\S]*Read the catalog<\/button>/);
+    assert.ok(!/remove-service-catalog/.test(none));
+
+    const serviceCatalog = { repoId: 1, fullName: 'ck/platform-docs', path: 'services.yaml', ref: 'r', error: 'services.yaml: "a" depends on "b", which is not in the catalog', readAt: '2026-12-06T12:00:00Z', organization: 'ck', updatedAt: '2026-12-06T12:00:00Z', services: 3 };
+    const set = str(ui.renderGitHub({ enabled: true, github: { ...github, serviceCatalog }, installationRepos: {}, admin: true }));
+    assert.match(set, /ck\/platform-docs: services\.yaml<\/span> <span class="settings-sync ok">3 services of ck, read /);
+    assert.match(set, /not taken: services\.yaml: &quot;a&quot; depends on &quot;b&quot;|not taken: services\.yaml: "a" depends on "b"/);
+    assert.match(set, /the last good catalog still applies/);
+    assert.match(set, /<option value="1" selected>ck\/platform-docs<\/option>/);
+    assert.match(set, /data-action="remove-service-catalog">Stop using the catalog/);
+    const member = str(ui.renderGitHub({ enabled: true, github: { ...github, serviceCatalog }, installationRepos: {}, admin: false }));
+    assert.match(member, /3 services of ck/);
+    assert.ok(!/save-service-catalog/.test(member), 'only admins choose the file');
+
+    const editApp = str(ui.renderGitHub({ enabled: true, github, installationRepos: {}, admin: true, editing: 2 }));
+    assert.match(editApp, /<strong>Role<\/strong> frontend, from the service catalog/);
+    assert.match(editApp, /<li>charging-app \(frontend\): &lt;Anna&gt;, deputy Marek<\/li>/, 'names from the catalog are escaped');
+    assert.ok(!/name="serviceRole"/.test(editApp), 'the catalog\'s role is not set by hand');
+    const editMono = str(ui.renderGitHub({ enabled: true, github, installationRepos: {}, admin: true, editing: 3 }));
+    assert.match(editMono, /not set: its services are both frontend and backend/);
+    assert.match(editMono, /<li>api \(backend\) \[deprecated\]: Ewa<\/li>/);
+    assert.match(str(ui.renderGitHub({ enabled: true, github, installationRepos: {}, admin: true, editing: 1 })), /<select name="serviceRole">/, 'a repo the catalog does not name keeps the choice');
+    assert.strictEqual(ui.AUDIT_EVENT_LABELS.service_catalog_set, 'set the service catalog to');
+
+    ui.settingsState.tenantId = TENANT;
+    ui.settingsState.tenant = { id: TENANT, role: 'admin' };
+    ui.settingsState.features = { githubApp: true, jira: true };
+    const base = `/tenants/${TENANT}`;
+    const { fn, calls } = fakeFetch({
+        [`PUT ${base}/github/service-catalog`]: { repoId: 1, fullName: 'ck/platform-docs', path: 'services.yaml' },
+        [`DELETE ${base}/github/service-catalog`]: null,
+        [`GET ${base}/github`]: github,
+    });
+    t.mock.method(global, 'fetch', fn);
+    global.confirm = () => true;
+    t.after(() => { delete global.confirm; });
+    await ui.runAction('save-service-catalog', form([['repoId', '1'], ['path', ' services.yaml ']], {}, 'github'));
+    assert.deepStrictEqual(calls[0], { method: 'PUT', url: `${base}/github/service-catalog`, body: { repoId: 1, path: 'services.yaml' } });
+    calls.length = 0;
+    await ui.runAction('remove-service-catalog', button({}, 'github'));
+    assert.deepStrictEqual(calls[0], { method: 'DELETE', url: `${base}/github/service-catalog`, body: undefined });
+});
+
 test('settings page: form values, including a group of checkboxes', () => {
     assert.deepStrictEqual(ui.formValues(form([['boardIds', '10', true], ['boardIds', '11', false], ['boardIds', '12', true], ['note', 'x'], ['', 'ignored']])),
         { boardIds: ['10', '12'], note: 'x' });
