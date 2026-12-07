@@ -331,8 +331,8 @@ not stripped or coerced).
 ## Outgoing events
 
 A workspace's admin subscribes https addresses (Settings → General, "Outgoing events") to two events of the pdi
-contract 0.33.0 (`server/schemas/event.v0.33.0.schema.json`, a pinned copy of `contract/event.schema.json` from tag
-`contract-v0.33.0` of dbqm45/di-contract, where the suite contract lives since 2026-11-22; each event is checked against it
+contract 0.34.0 (`server/schemas/event.v0.34.0.schema.json`, a pinned copy of `contract/event.schema.json` from tag
+`contract-v0.34.0` of dbqm45/di-contract, where the suite contract lives since 2026-11-22; each event is checked against it
 before it is queued):
 
 - `release.stage_changed` `{ change, release, flag, from_stage?, to_stage, rollout }`: a flag of a repo plan
@@ -440,7 +440,7 @@ as is: `control_band.py metrics.csv --column rollbacks --baseline 30 --side uppe
 
 With `SUITE_CONNECTIONS_SECRET` set on the web service (32+ characters, `openssl rand -hex 32`, the same value in the
 suite's Admin Console), `GET /api/suite/connections?organization=<alias>` answers the suite contract's
-`connections-summary` (since 0.29.0, pinned as `schemas/connections-summary.v0.33.0.schema.json`; `lib/suite-connections.js`,
+`connections-summary` (since 0.29.0, pinned as `schemas/connections-summary.v0.34.0.schema.json`; `lib/suite-connections.js`,
 `routes/suite.js`). Without the variable the route does not exist: ShipScope owns its connections and works alone, the
 answer is a suite add-on (decision DS2). No session; the request carries `X-DI-Timestamp` (Unix seconds, within 5
 minutes) and `X-DI-Signature: v1=<hex HMAC-SHA256(secret, "<timestamp>.<path with query, exactly as sent>")>`, compared

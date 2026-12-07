@@ -5,8 +5,8 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const { validate, KNOWN_KEYWORDS } = require('../lib/json-schema-lite');
 const { checkCatalog, referenceProblems, servicesOfRepo, repoRole, serviceLine, ServiceCatalogError } = require('../lib/service-catalog-model');
-const SCHEMA = require('../schemas/service-catalog.v0.33.0.schema.json');
-const EXAMPLE = require('./fixtures/service-catalog.v0.33.0.example.json');
+const SCHEMA = require('../schemas/service-catalog.v0.34.0.schema.json');
+const EXAMPLE = require('./fixtures/service-catalog.v0.34.0.example.json');
 
 const copy = () => JSON.parse(JSON.stringify(EXAMPLE));
 
