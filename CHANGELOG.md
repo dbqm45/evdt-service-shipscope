@@ -7,6 +7,12 @@ dashboard, not a published package), so entries are grouped by date instead. See
 ShipScope is, `CLAUDE.md` for the technical reference, and `FAQ.md` for how specific numbers/badges are
 calculated.
 
+## [0.2.84] - 2026-12-07
+
+### Fixed
+
+- **server:** count repeat deploys once, confirm prod approval envs (#154)
+
 ## [0.2.83] - 2026-12-07
 
 ### Fixed
