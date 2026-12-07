@@ -364,8 +364,8 @@ flag in `NODE_OPTIONS` or argv replaces it) and log one warning naming the flag 
   into the issue's `releaseLine`; the sync keeps `release_lines` (origin `jira`) in step with every issue it read
   (`writeReleaseLines()`) (`server/test/release-lines.test.js`). Repo mode: `<CHG>/release.yaml`, read with the work
   items below, parsed by `parseDocumentFile()` (`lib/flag-file-parser.js`, the flags files' isolated thread and
-  limits), validated by `checkReleasePlan()` against `schemas/release-plan.v0.33.0.schema.json` (a 1:1 copy of the suite
-  contract's, from tag `contract-v0.33.0` of dbqm45/di-contract, never edited; `lib/json-schema-lite.js` enforces exactly
+  limits), validated by `checkReleasePlan()` against `schemas/release-plan.v0.34.0.schema.json` (a 1:1 copy of the suite
+  contract's, from tag `contract-v0.34.0` of dbqm45/di-contract, never edited; `lib/json-schema-lite.js` enforces exactly
   the keywords it uses, `KNOWN_KEYWORDS`, follows `$ref` into `$defs`, and the test fails on any other keyword) and `change` = folder, kept in `release_plans` (migration `038`, RLS, cascade from
   `tracked_repos`); a bad file is a `work_items_error`, never an empty plan (`server/test/release-plans.test.js`).
 - **Work items from a repo (F1 of the pdi one-flow plan)** — `lib/work-items.js` `refreshWorkItems()`, run by
@@ -399,7 +399,7 @@ flag in `NODE_OPTIONS` or argv replaces it) and log one warning naming the flag 
   (`lib/release-events-model.js`, pure: the first look at a change is its baseline, a planned flag's new stage =
   `release.stage_changed` with the line of its tasks, a line newly `released` = `feature.released` with `release`)
   against `event_state`; each event in the contract's envelope (`eventEnvelope()`) is checked by `checkEvent()`
-  against the pinned `schemas/event.v0.33.0.schema.json` before it is queued in `event_outbox`.
+  against the pinned `schemas/event.v0.34.0.schema.json` before it is queued in `event_outbox`.
   `eventDeliveryTick()` (every minute, `EVENT_DELIVERY_LOCK`) → `deliverEvents()`: a `safeFetch()` POST (its
   `method`/`body` options) with `X-ShipScope-Timestamp`/`-Event`/`-Signature: v1=HMAC-SHA256(workspace signing secret,
   "<timestamp>.<body>")` (`eventSignature()`), retried after 1, 2, 4… minutes up to an hour, given up after 10
@@ -423,7 +423,7 @@ flag in `NODE_OPTIONS` or argv replaces it) and log one warning naming the flag 
   (migration `048`; filled in later, never moved later), and `GET …/flow?from&to` (`serviceFlow()`, the `/metrics`
   range) gives first commit → first PROD per item and per delivered repo change with medians (`flowTimes()`,
   `lib/flow-model.js`, pure; `server/test/flow-model.test.js`).
-- **Suite connections summary** (contract 0.33.0, decision DS2) — `lib/suite-connections.js`, `routes/suite.js`:
+- **Suite connections summary** (contract 0.34.0, decision DS2) — `lib/suite-connections.js`, `routes/suite.js`:
   `GET /api/suite/connections?organization=<alias>` exists only with `SUITE_CONNECTIONS_SECRET` (≥ 32 chars,
   `loadSuiteConnectionsSecret()`), no session: `X-DI-Timestamp` (±300 s) and `X-DI-Signature: v1=<HMAC-SHA256(secret,
   "<ts>.<path with query as received>")>`, constant time, checked before the parameters (401; bad alias 400; per-address
@@ -431,14 +431,14 @@ flag in `NODE_OPTIONS` or argv replaces it) and log one warning naming the flag 
   per tool (github: installations + tracked repos, error on a repo's `last_sync_error`; jira: connection + boards, `expired`
   on `JIRA_REVOKED_MESSAGE`/`JIRA_UNREADABLE_MESSAGE`, else error) the worst state, summed scope, first connection,
   latest sync, `places`; errors are fixed phrases, never stored text; no tokens, ids, URLs, e-mails. Checked against the
-  pinned `schemas/connections-summary.v0.33.0.schema.json` (`server/test/suite-connections.test.js`).
+  pinned `schemas/connections-summary.v0.34.0.schema.json` (`server/test/suite-connections.test.js`).
 - **Service catalog** (AN4, contract 0.33.0, `lib/service-catalog.js`, pure rules in `lib/service-catalog-model.js`;
   migration `053`, `service_catalogs`, RLS, one per workspace, cascade from `tracked_repos`): an admin chooses a tracked
   repo and a YAML/JSON file in it (`PUT/DELETE …/github/service-catalog`, the contract's `repos[].path` shape, audited
   `service_catalog_set`/`_removed`, Settings → GitHub `ServiceCatalogCard()`); the route queues that repo's sync, and
   `syncRepo()` calls `refreshServiceCatalog()` last: the newest commit touching the file (unchanged = one request), read
-  with `parseDocumentFile()`, checked by `checkCatalog()` against the pinned `schemas/service-catalog.v0.33.0.schema.json`
-  (a 1:1 copy from tag `contract-v0.33.0`; `json-schema-lite` gained `uniqueItems` for it), the reference rules
+  with `parseDocumentFile()`, checked by `checkCatalog()` against the pinned `schemas/service-catalog.v0.34.0.schema.json`
+  (a 1:1 copy from tag `contract-v0.34.0`; `json-schema-lite` gained `uniqueItems` for it), the reference rules
   (`referenceProblems()`, as di-contract's and pdi's) and the workspace's `suite_organization` when linked. A bad file
   or a GitHub failure is `service_catalogs.error` and keeps the last good catalog; a catalog of another organization is
   dropped. `servicesOfRepo()` (repos matched case-insensitively, `path` ignored: ShipScope cannot see it in a

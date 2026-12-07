@@ -12,7 +12,7 @@ const { githubGet, GitHubApiError, GitHubRateLimitError } = require('./github-ap
 const { fileText, MAX_FILE_BYTES } = require('./work-items');
 const { parseDocumentFile, formatFromName, FlagFileError } = require('./flag-file-parser');
 const { ServiceCatalogError, checkCatalog } = require('./service-catalog-model');
-const SERVICE_CATALOG_SCHEMA = require('../schemas/service-catalog.v0.33.0.schema.json');
+const SERVICE_CATALOG_SCHEMA = require('../schemas/service-catalog.v0.34.0.schema.json');
 
 const ERROR_MAX = 1000;
 

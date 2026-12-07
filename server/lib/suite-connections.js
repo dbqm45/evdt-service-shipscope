@@ -1,4 +1,4 @@
-// The suite's connections summary (pinned contract 0.33.0, schemas/connections-summary.v0.33.0.schema.json): what the
+// The suite's connections summary (pinned contract 0.34.0, schemas/connections-summary.v0.34.0.schema.json): what the
 // suite's Admin Console reads with GET /api/suite/connections?organization=<alias> to show, per tool, whether the
 // workspaces linked to that organization (tenants.suite_organization) are connected to GitHub and Jira. ShipScope owns
 // its connections and works alone (decision DS2); this answer is an add-on, there only with SUITE_CONNECTIONS_SECRET.
