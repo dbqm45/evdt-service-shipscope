@@ -1,5 +1,5 @@
-// A JSON Schema check for the pinned copies of the suite contract's schemas (dbqm45/di-contract, formerly in pdi) (schemas/release-plan.v0.32.0.schema.json, and
-// the envelope and payload definitions of schemas/event.v0.32.0.schema.json, lib/release-events-model.js checkEvent(), and schemas/connections-summary.v0.32.0.schema.json, test/suite-connections.test.js, and schemas/service-catalog.v0.33.0.schema.json, lib/service-catalog-model.js),
+// A JSON Schema check for the pinned copies of the suite contract's schemas (dbqm45/di-contract, formerly in pdi) (schemas/release-plan.v0.33.0.schema.json, and
+// the envelope and payload definitions of schemas/event.v0.33.0.schema.json, lib/release-events-model.js checkEvent(), and schemas/connections-summary.v0.33.0.schema.json, test/suite-connections.test.js, and schemas/service-catalog.v0.33.0.schema.json, lib/service-catalog-model.js),
 // without a new dependency: exactly the keywords those copies use, enforced. KNOWN_KEYWORDS is the list;
 // test/release-plans.test.js, test/suite-connections.test.js and test/service-catalog.test.js walk the pinned schemas and fail on any keyword not in it, so a newer schema copied in
 // with a keyword this does not enforce stops the tests instead of letting a bad file through.

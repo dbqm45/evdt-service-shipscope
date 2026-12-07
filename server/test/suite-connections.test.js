@@ -1,4 +1,4 @@
-// The suite's connections summary (pinned contract 0.32.0): GET /api/suite/connections?organization=<alias>, signed by
+// The suite's connections summary (pinned contract 0.33.0): GET /api/suite/connections?organization=<alias>, signed by
 // the suite's Admin Console with SUITE_CONNECTIONS_SECRET, answering per tool for the workspaces linked to that
 // organization (lib/suite-connections.js, routes/suite.js). Without the secret the route does not exist (decision DS2).
 const { test } = require('node:test');
@@ -12,7 +12,7 @@ const { loadSuiteConnectionsSecret } = require('../lib/config');
 const { suiteSignatureValid, toolEntry, githubPlace, jiraPlace } = require('../lib/suite-connections');
 const { JIRA_REVOKED_MESSAGE } = require('../lib/jira-connections');
 
-const SCHEMA = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'schemas', 'connections-summary.v0.32.0.schema.json'), 'utf8'));
+const SCHEMA = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'schemas', 'connections-summary.v0.33.0.schema.json'), 'utf8'));
 const EXAMPLE = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'connections-summary.example.json'), 'utf8'));
 const SECRET = 's'.repeat(40);
 const EMPTY_POOL = { query: async () => ({ rows: [] }) };
@@ -28,8 +28,8 @@ function appWith(t, options) {
     return app;
 }
 
-test('the pinned schema is the contract\'s 0.32.0 copy, the validator knows every keyword, and the example passes', () => {
-    assert.match(SCHEMA.title, /kontrakt suity 0\.32\.0/);
+test('the pinned schema is the contract\'s 0.33.0 copy, the validator knows every keyword, and the example passes', () => {
+    assert.match(SCHEMA.title, /kontrakt suity 0\.33\.0/);
     const unknown = new Set();
     const walk = (schema) => {
         for (const [k, v] of Object.entries(schema)) {
