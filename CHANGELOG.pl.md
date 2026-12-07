@@ -7,6 +7,12 @@ dashboard, nie publikowany pakiet), dlatego wpisy są pogrupowane według dat. I
 ShipScope, znajdują się w `README.pl.md`, pełne techniczne odniesienie w `CLAUDE.md` (po angielsku), a
 wyjaśnienie sposobu liczenia poszczególnych wartości/badge'y w `FAQ.pl.md`.
 
+## [0.2.83] - 2026-12-07
+
+### Poprawione
+
+- **server:** pin the suite contract copies to 0.34.0 (#153)
+
 ## [0.2.82] - 2026-12-07
 
 ### Poprawione
