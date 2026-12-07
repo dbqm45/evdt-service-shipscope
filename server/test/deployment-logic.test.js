@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const {
-    mapEnvironment, extractIssueKeys, extractCommitType, pickLatestStatus, computeDeployDurationMs,
+    mapEnvironment, needsConfirmation, extractIssueKeys, extractCommitType, pickLatestStatus, computeDeployDurationMs,
     buildDeploymentPlan, computeNextCursor, issuesFromMessages, trustedRunUrl,
 } = require('../lib/deployment-logic');
 
@@ -25,6 +25,21 @@ test('mapEnvironment: never maps pre-prod to prod, drops unknown environments', 
     assert.strictEqual(mapEnvironment('qa'), 'qa');
     assert.strictEqual(mapEnvironment('dev'), 'test');
     for (const env of ['preprod', 'pre-prod', 'pre_prod', 'staging', '', undefined]) assert.strictEqual(mapEnvironment(env), null, String(env));
+
+    for (const env of ['production-approval', 'prod_gate', 'Production (review)', 'prod-dry-run']) assert.strictEqual(mapEnvironment(env), null, `${env}: confirmed in Settings`);
+    assert.strictEqual(mapEnvironment('production-eu-west'), 'prod');
+    assert.strictEqual(mapEnvironment('reproduction-review'), null);
+    assert.strictEqual(mapEnvironment('prod-reviewers'), 'prod', 'only whole words count');
+});
+
+test('needsConfirmation: a production-like name with a word of a step before it', () => {
+    assert.strictEqual(needsConfirmation('production-approval'), true);
+    assert.strictEqual(needsConfirmation('PROD_Gate'), true);
+    assert.strictEqual(needsConfirmation('production'), false);
+    assert.strictEqual(needsConfirmation('preprod-approval'), false, 'preprod is never prod anyway');
+    assert.strictEqual(needsConfirmation('qa-approval'), false, 'no prod in the name');
+    assert.strictEqual(needsConfirmation(''), false);
+    assert.strictEqual(needsConfirmation(null), false);
 });
 
 test('issue keys and commit types from messages', () => {

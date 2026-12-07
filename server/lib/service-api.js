@@ -11,6 +11,7 @@ const { workItemIssues, WORK_ITEM_KEY } = require('./work-items-model');
 const { pdiLayer } = require('./pdi-layer');
 const { itemStatus, itemStatuses, leadTimes, releasePlan, flagsView, environmentsView } = require('./release-status');
 const { flowTimes, flowSummary } = require('./flow-model');
+const { distinctDeployments } = require('./metrics-model');
 
 const TOKEN_PREFIX = 'shps_';
 const TOKEN_PATTERN = /^shps_[A-Za-z0-9_-]{43}$/;
@@ -180,7 +181,8 @@ const median = (values) => {
 
 /**
  * PROD metrics per day (UTC) over a range: deployments, failed deployments, rollbacks and the median lead time from
- * Jira resolution to the first PROD deployment of the items that reached PROD that day.
+ * Jira resolution to the first PROD deployment of the items that reached PROD that day. Repeated records of one
+ * deployment count once (distinctDeployments()).
  *
  * @param {import('pg').Pool} pool
  * @param {{ token: string, from?: string, to?: string, now?: Date }} input
@@ -198,8 +200,9 @@ async function serviceMetrics(pool, { token, from, to, now = new Date() }) {
             const date = new Date(start.getTime() + i * DAY_MS).toISOString().slice(0, 10);
             days.set(date, { date, deployments: 0, failedDeployments: 0, rollbacks: 0, lead: [] });
         }
-        for (const d of data.deployments) {
-            if (d.environment !== 'prod' || !d.deployedAt) continue;
+        // Repeats of one deployment (same service, ref and outcome within the hour) count once (lib/metrics-model.js).
+        for (const d of distinctDeployments(data.deployments.filter((x) => x.environment === 'prod'))) {
+            if (!d.deployedAt) continue;
             const day = days.get(new Date(d.deployedAt).toISOString().slice(0, 10));
             if (!day) continue;
             if (d.status === 'failed') day.failedDeployments++;

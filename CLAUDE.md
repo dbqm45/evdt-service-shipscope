@@ -412,7 +412,8 @@ flag in `NODE_OPTIONS` or argv replaces it) and log one warning naming the flag 
   (a Jira issue's newest copy or a repo work item → `itemStatus()`: `issueStatusForEnv()` per environment,
   `earliestProdDeployedAt()`) and `GET /api/service/v1/metrics?from&to&format=json|csv` (PROD per UTC day:
   deployments, failed, rollbacks, median lead time Done → PROD via `leadTimes()`; ≤ 400 days, default 90; the CSV is
-  what tf's `control_band.py` reads) run the real `docs/app-*.js` in `lib/release-status.js`'s sandbox. For the MCP
+  what tf's `control_band.py` reads; repeated records of one service, ref and outcome within an hour count once,
+  `distinctDeployments()` in `lib/metrics-model.js`) run the real `docs/app-*.js` in `lib/release-status.js`'s sandbox. For the MCP
   server (K-1): `GET …/changes` (`workItemIssues()` with `itemStatuses()`, tasks under each change, newest first),
   `…/release-plan` (`releasePlan()` = `releasePlanModel()`), `…/flags` (`flagsView()`: exposure, state per service,
   freshness, `flagBlastRadius()`/`flagStaleWarning()`, so the sandbox also loads `app-technical-flags.js`) and
@@ -532,8 +533,9 @@ The `FALLBACK` sample data has the same shape.
 - **Deployment record**: `component`, environment (`test`/`qa`/`prod`; `environmentFor()`: the repo's
   `tracked_repos.env_map` first — migration `022`, names without case, `skip`, set by
   `PUT …/github/repos/:repoId/environments`, which syncs the repo again from the start when it changes — else
-  `mapEnvironment()` by substring, `production` → `prod`, `dev` → `test`, `preprod` never `prod`, anything else is
-  skipped; the sync keeps the names it saw in `seen_environments` for Settings), status, `deployedAt`,
+  `mapEnvironment()` by substring, `production` → `prod`, `dev` → `test`, `preprod` never `prod`, a name with `prod`
+  and a word of a step before it (`approval`, `gate`, `review`, `dry-run`, …, `needsConfirmation()`, mirrored in
+  Settings, which asks to confirm it) skipped until mapped, anything else is skipped; the sync keeps the names it saw in `seen_environments` for Settings), status, `deployedAt`,
   `version`, `relatedIssues` (Jira keys from commit messages in the compare range; the first deploy on an environment reads the newest `FIRST_DEPLOY_COMMITS` (100) commits up to its ref, `firstDeployHistory()`, a non-rate-limit failure falling back to its own commit), `workflowRunUrl`, `durationMs`
   (between the first and last status, ignoring GitHub's `inactive`), `manual`, `commitUrl`, `deployedBy` (display
   name, else login), `rollback: { toRef }` (GitHub's compare with the previous deploy on that env says `behind`), `rolledBackIssues`
