@@ -707,10 +707,22 @@ function TrackPicker(installations, installationRepos){
     });
 }
 
+// Words that make a name with "prod" a step before production (lib/deployment-logic.js NOT_YET_PROD_WORDS).
+const NOT_YET_PROD_WORDS = new Set(['approval', 'approvals', 'approve', 'gate', 'review', 'pending', 'check', 'verify', 'validation', 'preview', 'plan', 'dryrun', 'sandbox', 'mirror']);
+
+/** Whether a GitHub environment name looks like production but an admin must confirm it (needsConfirmation()). */
+function envNeedsConfirmation(name){
+    const e = String(name || '').toLowerCase().trim();
+    if (!e.includes('prod') || /pre[-_]?prod/.test(e)) {
+        return false;
+    }
+    return e.replace(/dry[-_ ]run/g, 'dryrun').split(/[^a-z0-9]+/).some((w) => NOT_YET_PROD_WORDS.has(w));
+}
+
 /** The server's default rule for a GitHub environment name (lib/deployment-logic.js mapEnvironment()), for the form. */
 function defaultEnvOf(name){
     const e = String(name || '').toLowerCase().trim();
-    if (/pre[-_]?prod/.test(e)) {
+    if (/pre[-_]?prod/.test(e) || envNeedsConfirmation(e)) {
         return null;
     }
     if (e.includes('prod')) {
@@ -738,11 +750,13 @@ function EnvironmentMapFields(r){
         const key = Object.keys(map).find((k) => k.toLowerCase() === name.toLowerCase());
         return key ? map[key] : 'auto';
     };
+    const unconfirmed = names.filter((name) => chosen(name) === 'auto' && envNeedsConfirmation(name));
     return html`<fieldset class="settings-envs"><legend>GitHub environments</legend>${names.map((name, i) => {
         const auto = defaultEnvOf(name);
-        const options = [['auto', `auto (${auto || 'skipped'})`], ['test', 'test'], ['qa', 'qa'], ['prod', 'prod'], ['skip', 'skip']];
+        const confirm = chosen(name) === 'auto' && envNeedsConfirmation(name);
+        const options = [['auto', confirm ? 'auto (skipped: confirm prod or skip)' : `auto (${auto || 'skipped'})`], ['test', 'test'], ['qa', 'qa'], ['prod', 'prod'], ['skip', 'skip']];
         return html`<label class="inline"><input type="hidden" name="envName${i}" value="${name}">${name} <select name="envChoice${i}">${options.map(([value, label]) => html`<option value="${value}" ${value === chosen(name) ? raw('selected') : ''}>${label}</option>`)}</select></label>`;
-    })}</fieldset>`;
+    })}${unconfirmed.length ? html`<p class="settings-hint">${unconfirmed.join(', ')}: ${unconfirmed.length > 1 ? 'these look' : 'this looks'} like production, but ${unconfirmed.length > 1 ? 'their deployments are' : 'its deployments are'} skipped until you choose prod (or skip).</p>` : ''}</fieldset>`;
 }
 
 /** The environment map from the form: only the names not left on auto. */

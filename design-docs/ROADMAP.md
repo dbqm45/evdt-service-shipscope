@@ -114,10 +114,10 @@ Zmiany w repozytoriach aplikacji (payload, tagi, bramka QA → PROD, jeden Deplo
   release/tag, gdy się pojawi. (#123)
 - [x] Znacznik „PROD bez QA” oparty na wersji (ref ani etykieta na PROD nigdy nie miały udanego wdrożenia na QA,
   a drzewo plików różni się od najnowszego na QA), zamiast liczby commitów; tak samo QA bez TEST.
-- [ ] Metryki API usług bez duplikatów: kilka rekordów tego samego komponentu, środowiska i refu w krótkim oknie
-  liczone jako jedno wdrożenie (jak w historii wdrożeń).
-- [ ] Mapowanie środowisk: nieznana nazwa z „prod” (np. `production-approval`) do potwierdzenia w Settings zamiast
-  od razu PROD.
+- [x] Metryki API usług bez duplikatów: kilka rekordów tego samego komponentu, środowiska i refu w krótkim oknie
+  (godzina, ten sam wynik) liczone jako jedno wdrożenie (jak w historii wdrożeń).
+- [x] Mapowanie środowisk: nazwa z „prod” i słowem kroku przed produkcją (np. `production-approval`, `prod-gate`,
+  `prod-dry-run`) do potwierdzenia w Settings zamiast od razu PROD; do tego czasu jej wdrożenia są pomijane.
 
 ## Niezawodność usługi (przed płatnymi klientami)
 

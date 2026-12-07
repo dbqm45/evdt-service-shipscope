@@ -43,11 +43,13 @@ async function setup(t) {
     await rows("INSERT INTO github_installations (tenant_id, installation_id, account_login, account_type) VALUES ($1, 9, 'acme', 'Organization')", [tenantId]);
     await rows("INSERT INTO tracked_repos (tenant_id, repo_id, installation_id, full_name) VALUES ($1, 1, 9, 'acme/pay')", [tenantId]);
     await refreshWorkItems({ pool, token: 'inst-token-1', tenantId, repo: { repoId: 1, fullName: 'acme/pay' }, fetch });
-    const deploy = (id, env, status, at, issues, rollback = null) => rows(
+    const deploy = (id, env, status, at, issues, rollback = null, commit = sha(100 + id)) => rows(
         `INSERT INTO deployments (tenant_id, repo_id, deployment_id, environment, status, sha, deployed_at, related_issues, rollback_to_sha)
-         VALUES ($1, 1, $2, $3, $4, $5, $6, $7, $8)`, [tenantId, id, env, status, sha(100 + id), at, issues, rollback]);
+         VALUES ($1, 1, $2, $3, $4, $5, $6, $7, $8)`, [tenantId, id, env, status, commit, at, issues, rollback]);
     await deploy(1, 'qa', 'success', '2026-10-01T08:00:00Z', ['TSK-57', 'TSK-58', 'PAY-1']);
     await deploy(2, 'prod', 'success', '2026-10-02T10:00:00Z', ['TSK-57', 'TSK-58', 'PAY-1']);
+    // GitHub's second record of that same deployment (a re-run job): the metrics count it once.
+    await deploy(5, 'prod', 'success', '2026-10-02T10:20:00Z', [], null, sha(102));
     await deploy(3, 'prod', 'failed', '2026-10-04T10:00:00Z', []);
     await deploy(4, 'prod', 'success', '2026-10-04T12:00:00Z', [], sha(102));
     // A Jira issue resolved three days before it reached PROD.

@@ -6,11 +6,28 @@
  */
 const { isReservedKey } = require('./flags-logic');
 
+// Words that make a production-like name a step on the way to production (an approval or a review gate, a preview),
+// not production itself: such a name is left out until an admin maps it in Settings (needsConfirmation()).
+const NOT_YET_PROD_WORDS = new Set(['approval', 'approvals', 'approve', 'gate', 'review', 'pending', 'check', 'verify', 'validation', 'preview', 'plan', 'dryrun', 'sandbox', 'mirror']);
+
+/**
+ * Whether a GitHub environment name looks like production but carries a word of a step before it
+ * (`production-approval`, `prod_gate`): the default rule leaves it out and Settings asks the admin to choose.
+ *
+ * @param {string} rawEnv
+ * @returns {boolean}
+ */
+function needsConfirmation(rawEnv) {
+    const e = (rawEnv || '').toLowerCase().trim();
+    if (!e.includes('prod') || /pre[-_]?prod/.test(e)) return false;
+    return e.replace(/dry[-_ ]run/g, 'dryrun').split(/[^a-z0-9]+/).some((w) => NOT_YET_PROD_WORDS.has(w));
+}
+
 /** Only test/qa/prod are tracked. Pre-production is checked first so "preprod" never counts as prod. */
 function mapEnvironment(rawEnv) {
     const e = (rawEnv || '').toLowerCase().trim();
     if (/pre[-_]?prod/.test(e)) return null;
-    if (e.includes('prod')) return 'prod';
+    if (e.includes('prod')) return needsConfirmation(rawEnv) ? null : 'prod';
     if (e.includes('qa')) return 'qa';
     if (e.includes('test') || e.includes('dev')) return 'test';
     return null;
@@ -254,6 +271,7 @@ module.exports = {
     firstCommitDates,
     flagLinksFromMessages,
     mapEnvironment,
+    needsConfirmation,
     environmentFor,
     mergeSeenEnvironments,
     MAX_SEEN_ENVIRONMENTS,

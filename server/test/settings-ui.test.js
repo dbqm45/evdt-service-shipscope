@@ -151,6 +151,12 @@ test('settings page: GitHub -- installations, the tracked repositories table, th
     assert.match(withEnvs, /name="envName0" value="staging">staging <select name="envChoice0"><option value="auto" >auto \(skipped\)[\s\S]*<option value="qa" selected>qa/);
     assert.match(withEnvs, /name="envName1" value="Production">Production <select name="envChoice1"><option value="auto" selected>auto \(prod\)/);
     assert.match(withEnvs, /data-env-map="\{&quot;Staging&quot;:&quot;qa&quot;\}"/);
+    assert.doesNotMatch(withEnvs, /confirm prod or skip/);
+    const approval = (envMap) => str(ui.renderGitHub({ enabled: true, github: { ...github, repos: [{ ...github.repos[0], seenEnvironments: ['production-approval', 'production'], envMap }] }, installationRepos: {}, admin: true, editing: 101 }));
+    assert.match(approval({}), /name="envName0" value="production-approval">production-approval <select name="envChoice0"><option value="auto" selected>auto \(skipped: confirm prod or skip\)/, 'a production-like step waits for an admin');
+    assert.match(approval({}), /name="envName1" value="production">production <select name="envChoice1"><option value="auto" selected>auto \(prod\)/);
+    assert.match(approval({}), /production-approval: this looks like production, but its deployments are skipped until you choose prod \(or skip\)/);
+    assert.doesNotMatch(approval({ 'Production-Approval': 'prod' }), /confirm prod or skip|looks like production/, 'once confirmed, no hint');
     assert.match(admin, /<th>Flags<\/th>/);
     assert.match(admin, /<td>not set<\/td>/);
     assert.match(str(ui.renderGitHub({ enabled: true, github: { ...github, repos: [{ ...github.repos[0], flagStance: 'none' }] }, installationRepos: {}, admin: false })), /<td>none<\/td>/);
