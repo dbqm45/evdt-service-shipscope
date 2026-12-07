@@ -11,3 +11,4 @@ server/node_modules/
 !.env.example
 *.pem
 CLAUDE.local.md
+browser-test/node_modules/

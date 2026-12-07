@@ -82,7 +82,8 @@ localhost.
 - Workflow actions are pinned to a full commit SHA with `# vX.Y.Z` (`test/workflows.test.js`); Dependabot
   (`.github/dependabot.yml`) bumps them monthly in one PR. Why: `design-docs/SECURITY.md`.
 - Workflows: `test.yml` (PR title check + root tests + actionlint in one job; a title edit re-checks only the title, a
-  description edit is skipped; actionlint is a release binary checked against a pinned SHA-256, bumped by hand) and `server-test.yml` on PRs (a newer push cancels the older run), `release.yml` on every merge to `main`, whose `verify` job is main's only test run
+  description edit is skipped; actionlint is a release binary checked against a pinned SHA-256, bumped by hand) and `server-test.yml` on PRs (a newer push cancels the older run), `browser-test.yml` on PRs touching `docs/` or
+  `browser-test/`, `release.yml` on every merge to `main`, whose `verify` job is main's only test run
   (both suites) and gates the tag. Each job bills at least a minute, so small steps share a job.
 
 ## Tests — `node:test`, not Jest
@@ -93,7 +94,8 @@ localhost.
   gitignored `test/.tmp-*` path removed in `after()`.
 - Frontend tests load `docs/app-*.js` into a `vm` context with a stub DOM, fixed clock and mocked `fetch`. The stub
   does not parse HTML, so tests assert on generated HTML strings; real layout (row-height equalization, scroll sync)
-  is not verified. `test/frontend-load-order.test.js` loads every file in `docs/index.html` order. A view test's
+  is checked in Chromium by `browser-test/` (its own `package.json` with `playwright` only, `node:test`,
+  `docs/index.html` over `file://` with `FALLBACK`; `CHROMIUM_PATH` picks a local browser). `test/frontend-load-order.test.js` loads every file in `docs/index.html` order. A view test's
   `FILES` list must include `app-components`.
 
 ## Type discipline (plain JavaScript)

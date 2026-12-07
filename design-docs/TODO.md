@@ -10,9 +10,13 @@ Każdy punkt sprawdzony z kodem 2026-10-17.
 `verify` w `release.yml`.
 Brakuje:
 
-- reguły ochrony gałęzi `main`, która wymaga obu zielonych checków (ustawienia repozytorium);
-- sprawdzania układu w prawdziwej przeglądarce w CI (atrapa DOM nie parsuje HTML, więc wyrównywanie wysokości
-  wierszy i synchronizacja przewijania nie są sprawdzane; Playwright był dotąd uruchamiany tylko ręcznie).
+- reguły ochrony gałęzi `main`, która wymaga zielonych checków (ustawienia repozytorium).
+
+Układ w prawdziwej przeglądarce sprawdza od 2026-12-07 `browser-test.yml` (`browser-test/`, Playwright i Chromium, na
+PR-ach zmieniających `docs/`): wiersze macierzy wyrównane między kartami środowisk, listy flag przewijane razem,
+każda zakładka bez błędu skryptu i bez poziomego paska przy 1440 i 1024 px. Nie działa na `main` (job `verify` w
+`release.yml` go nie uruchamia) i nie sprawdza trybu API ani ustawień (`server/ui/`). Wersję Playwrighta
+(`browser-test/package.json`) podbija się ręcznie, jak `actionlint`.
 
 ## Limit pamięci parsera plików flag znika przy fladze sterty w `NODE_OPTIONS`
 
