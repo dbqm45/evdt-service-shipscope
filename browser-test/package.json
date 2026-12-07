@@ -1,0 +1,11 @@
+{
+  "name": "shipscope-browser-test",
+  "private": true,
+  "description": "Layout checks of the dashboard (docs/) in a real browser: what the root tests' stub DOM cannot measure.",
+  "scripts": {
+    "test": "node --test \"*.test.js\""
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
+  }
+}

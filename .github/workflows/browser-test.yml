@@ -1,0 +1,36 @@
+name: Browser tests
+
+# The dashboard's layout in a real browser (browser-test/: Playwright, Chromium), on PRs that touch what it renders:
+# the matrix rows aligned across the environment cards, the flags lists scrolled together, and every tab without a
+# script error or a horizontal scrollbar. The root tests' stub DOM cannot measure any of it. The page is
+# docs/index.html over file:// with the built-in sample data, so no server and no database.
+on:
+  pull_request:
+    paths:
+      - 'docs/**'
+      - 'browser-test/**'
+      - '.github/workflows/browser-test.yml'
+
+permissions:
+  contents: read
+
+# A newer push to the same PR cancels the run still going for the older one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  layout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - run: npm ci --prefix browser-test
+      # Chromium only, the build matching the pinned playwright, with the system libraries it needs.
+      - name: Install Chromium
+        working-directory: browser-test
+        run: npx playwright install --with-deps chromium
+      - run: npm test --prefix browser-test
