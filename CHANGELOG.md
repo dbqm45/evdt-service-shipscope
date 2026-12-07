@@ -7,6 +7,12 @@ dashboard, not a published package), so entries are grouped by date instead. See
 ShipScope is, `CLAUDE.md` for the technical reference, and `FAQ.md` for how specific numbers/badges are
 calculated.
 
+## [0.2.82] - 2026-12-07
+
+### Fixed
+
+- **server:** pin the suite contract copies to 0.33.0 (#152)
+
 ## [0.2.81] - 2026-12-06
 
 ### Added
