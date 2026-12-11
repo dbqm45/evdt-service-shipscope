@@ -1006,12 +1006,12 @@ test('settings page route: members only (any role), signed-out users go through 
 
 test('settings assets: only the page\'s own scripts and styles, plus the dashboard files they reuse', async (t) => {
     const { app } = await setup(t);
-    for (const [name, type] of [['settings.js', /javascript/], ['start.js', /javascript/], ['invite.js', /javascript/], ['theme.js', /javascript/], ['settings.css', /css/], ['style.css', /css/], ['app-html.js', /javascript/], ['favicon.svg', /svg/]]) {
+    for (const [name, type] of [['settings.js', /javascript/], ['start.js', /javascript/], ['invite.js', /javascript/], ['design/tokens.css', /^text\/css/], ['design/fonts/inter-latin.woff2', /^font\/woff2$/], ['settings.css', /css/], ['style.css', /css/], ['app-html.js', /javascript/], ['favicon.svg', /svg/]]) {
         const res = await app.inject({ method: 'GET', url: `/ui/${name}` });
         assert.strictEqual(res.statusCode, 200, name);
         assert.match(res.headers['content-type'], type, name);
     }
-    for (const url of ['/ui/settings.html', '/ui/app-data.js', '/ui/web.js', '/ui/package.json', '/ui/..%2Fweb.js', '/ui/%2e%2e%2fweb.js']) {
+    for (const url of ['/ui/theme.js', '/ui/design/components.css', '/ui/design/fonts/OFL.txt', '/ui/design/fonts/geist.woff2', '/ui/settings.html', '/ui/app-data.js', '/ui/web.js', '/ui/package.json', '/ui/..%2Fweb.js', '/ui/%2e%2e%2fweb.js']) {
         const res = await app.inject({ method: 'GET', url });
         assert.ok([400, 404].includes(res.statusCode), `${url} -> ${res.statusCode}`);
         assert.ok(!/module\.exports = \{ buildApp|"dependencies"/.test(res.body), `${url} leaked a file`);

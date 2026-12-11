@@ -3,11 +3,11 @@ const path = require('path');
 
 /**
  * The dashboard's static files (docs/), served by the Web Service at /t/<tenantId>/. Only an allowlist is
- * read -- the page, its stylesheet, icon, theme.js and app-*.js scripts -- and kept in memory, so nothing else under
+ * read -- the page, its stylesheet, icon and app-*.js scripts -- and kept in memory, so nothing else under
  * docs/ (documentation, GLOSSARY.md) is ever reachable through the server, and no request path is ever joined
  * onto the filesystem.
  */
-const ASSET_PATTERN = /^(index\.html|style\.css|favicon\.svg|theme\.js|app-[a-z-]+\.js)$/;
+const ASSET_PATTERN = /^(index\.html|style\.css|favicon\.svg|app-[a-z-]+\.js)$/;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.js': 'text/javascript; charset=utf-8' };
 
 /**
@@ -26,7 +26,7 @@ function loadDashboardAssets(dir) {
 
 // The server's own pages (ui/: settings, get started) and the dashboard files they reuse, served at /ui/<name>.
 const UI_PATTERN = /^(settings\.html|start\.html|invite\.html|settings\.js|start\.js|invite\.js|settings\.css)$/;
-const UI_SHARED = ['style.css', 'favicon.svg', 'app-html.js', 'theme.js', 'app-switcher.js'];
+const UI_SHARED = ['style.css', 'favicon.svg', 'app-html.js', 'app-switcher.js'];
 
 /**
  * @param {string} dir the server's ui/ directory
@@ -72,4 +72,24 @@ function loadSuiteMenuAssets(dashboardDir) {
     return { assets, marks };
 }
 
-module.exports = { loadDashboardAssets, loadUiAssets, loadSuiteMenuAssets, SUITE_MENU_CSS, ASSET_PATTERN };
+// The suite's look for every page (plan-redesign-suity.md, step S1): style.css imports design/tokens.css and declares
+// Inter from design/fonts/, both relative to itself, so the server answers them under /t/<tenantId>/design/ and
+// /ui/design/ (and file:// reads docs/design/ directly). Only these three files, from the pinned copy.
+const DESIGN_FILES = { 'tokens.css': TYPES['.css'], 'fonts/inter-latin.woff2': 'font/woff2', 'fonts/inter-latin-ext.woff2': 'font/woff2' };
+const FONT_PATTERN = /^inter-latin(-ext)?\.woff2$/;
+
+/**
+ * @param {string} dashboardDir the docs/ directory
+ * @returns {Map<string, { body: string | Buffer, type: string }>} path under design/ -> contents; what exists
+ */
+function loadDesignAssets(dashboardDir) {
+    const assets = new Map();
+    for (const [name, type] of Object.entries(DESIGN_FILES)) {
+        const file = path.join(dashboardDir, 'design', name);
+        if (!fs.existsSync(file)) continue;
+        assets.set(name, { body: type === 'font/woff2' ? fs.readFileSync(file) : fs.readFileSync(file, 'utf8'), type });
+    }
+    return assets;
+}
+
+module.exports = { loadDashboardAssets, loadUiAssets, loadSuiteMenuAssets, loadDesignAssets, SUITE_MENU_CSS, ASSET_PATTERN, FONT_PATTERN };

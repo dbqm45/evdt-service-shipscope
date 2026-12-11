@@ -28,8 +28,8 @@
 /* .btn sets display, which would otherwise win over the hidden attribute. */
 .settings [hidden] { display: none !important; }
 .btn:disabled { opacity: .5; cursor: default; }
-.btn-primary { background: var(--brand-accent); color: #111; border-color: var(--brand-accent); font-weight: 600; }
-.btn-primary:hover { background: var(--brand-accent-hi); border-color: var(--brand-accent-hi); }
+.btn-primary { background: var(--ink); color: var(--card); border-color: var(--ink); font-weight: 600; }
+.btn-primary:hover { background: var(--ink-2); border-color: var(--ink-2); }
 .btn-danger { color: var(--fail); }
 .btn-link { background: none; border: none; color: var(--accent-blue); padding: 0; }
 .secret-box { border: 1px solid var(--run); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }

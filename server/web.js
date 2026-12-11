@@ -50,12 +50,12 @@ const LINK_COOKIE = 'gh_link';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // The pages (dashboard, settings, start, invitation) load scripts only from this server, and none inline: an
 // escaping slip in the markup can then not run script. Inline style attributes stay allowed (bar widths and the
-// like are set from data); fonts come from Google Fonts; fetch() goes only to this server.
+// like are set from data); the font (Inter, docs/design/fonts/) is this server's own; fetch() goes only to this server.
 const CONTENT_SECURITY_POLICY = [
     "default-src 'self'",
     "script-src 'self'",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src 'self' https://fonts.gstatic.com",
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self'",
     "img-src 'self' data:",
     "connect-src 'self'",
     "object-src 'none'",

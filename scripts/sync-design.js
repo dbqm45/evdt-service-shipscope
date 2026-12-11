@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // docs/design/: a pinned copy of the suite's look (dbqm45/di-contract design/), never edited here.
 //
-// Today it serves only the suite's app switcher (contract 0.38.0): the tokens and the shared dis-* classes, the marks
-// of the suite's applications and the grid icon. The server folds tokens.css and components.css into /ui/suite-menu.css
-// with the tokens scoped to the menu (server/lib/dashboard-assets.js), so ShipScope's own look does not change.
+// It gives ShipScope the suite's look (S1 of the redesign): docs/style.css imports design/tokens.css and declares the
+// Inter files of design/fonts/ (the server serves them at /ui/design/ and /t/<tenantId>/design/, a file:// preview
+// reads them from disk). The app switcher (contract 0.38.0) also uses the shared dis-* classes, the marks and the grid
+// icon: the server folds tokens.css and components.css into /ui/suite-menu.css with the tokens scoped to the menu
+// (server/lib/dashboard-assets.js).
 // design/ has no version of its own, so the pin (scripts/design-pin.json) names a commit of di-contract's main.
 //
 //   node scripts/sync-design.js sync  [--source DIR]   # copy FILES from design/ of the pinned commit
@@ -25,7 +27,9 @@ const PIN = path.join(__dirname, 'design-pin.json');
 const TARGET = path.join(ROOT, 'docs', 'design');
 // The marks of the suite's applications: the file name is the client id in the suite's identity service.
 const MARKS = ['di-admin', 'di-channels', 'di-decision', 'di-definition', 'di-quality', 'di-release', 'di-release-control', 'sprintdeck'];
-const FILES = ['tokens.css', 'components.css', ...MARKS.map((m) => `marks/${m}.svg`), 'icons/grid.svg'];
+// Inter, served by ShipScope itself (no font host): the two woff2 files and their licence.
+const FONTS = ['fonts/inter-latin.woff2', 'fonts/inter-latin-ext.woff2', 'fonts/OFL.txt'];
+const FILES = ['tokens.css', 'components.css', ...MARKS.map((m) => `marks/${m}.svg`), 'icons/grid.svg', ...FONTS];
 
 /** @param {string} [file] @returns {{ repo: string, commit: string }} */
 function readPin(file = PIN) {

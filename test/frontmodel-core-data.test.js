@@ -41,50 +41,37 @@ function loadApp({ fetchImpl, storageThrows, loc } = {}) {
     return { ctx, boxes, stored, run: code => vm.runInContext(code, ctx) };
 }
 
-test('initTheme toggles theme, titles, aria-label and persists (also when storage throws)', () => {
-    const { boxes, stored, ctx } = loadApp();
-    const root = ctx.document.documentElement;
-    const btn = boxes.themeToggle;
+test('the suite look: light only, tokens and Inter from docs/design/, no theme switch and no font host (S1)', () => {
+    const { ctx, run } = loadApp();
+    const docs = path.join(__dirname, '..', 'docs');
+    const page = fs.readFileSync(path.join(docs, 'index.html'), 'utf8');
+    const css = fs.readFileSync(path.join(docs, 'style.css'), 'utf8');
 
-    assert.equal(btn.title, 'Switch to light theme');
-    btn.onclick();
-    assert.equal(root.attrs['data-theme'], 'light');
-    assert.equal(btn.title, 'Switch to dark theme');
-    assert.equal(btn.attrs['aria-label'], 'Switch to dark theme');
-    assert.equal(stored['shipscope-theme'], 'light');
-    btn.onclick();
-    assert.equal(root.attrs['data-theme'], 'dark');
-    assert.equal(stored['shipscope-theme'], 'dark');
-
-    const t = loadApp({ storageThrows: true });
-
-    t.ctx.document.documentElement.setAttribute('data-theme', 'light');
-    t.boxes.themeToggle.onclick();
-    assert.equal(t.ctx.document.documentElement.attrs['data-theme'], 'dark');
-});
-
-test('initTheme reflects a pre-applied light theme in the button title', () => {
-    const boxes = {};
-    const root = stubElement();
-
-    root.setAttribute('data-theme', 'light');
-
-    const ctx = { console, URLSearchParams, location: { search: '' }, localStorage: { setItem() {} },
-        document: { documentElement: root, getElementById: id => boxes[id] || (boxes[id] = stubElement()) } };
-
-    vm.createContext(ctx);
-    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'docs', 'app-core.js'), 'utf8'), ctx);
-    assert.equal(boxes.themeToggle.title, 'Switch to dark theme');
+    assert.equal(run('typeof initTheme'), 'undefined');
+    assert.equal(ctx.document.documentElement.getAttribute('data-theme'), null);
+    assert.doesNotMatch(page, /data-theme|theme\.js|themeToggle|fonts\.googleapis|fonts\.gstatic/);
+    assert.ok(!fs.existsSync(path.join(docs, 'theme.js')));
+    assert.match(css, /^[\s\S]*?\*\/\s*@import url\("design\/tokens\.css"\);/); // first rule, before any other
+    for (const font of ['inter-latin.woff2', 'inter-latin-ext.woff2']) {
+        assert.ok(css.includes(`url("design/fonts/${font}")`));
+        assert.ok(fs.existsSync(path.join(docs, 'design', 'fonts', font)));
+    }
+    assert.doesNotMatch(css, /data-theme|color-scheme:\s*dark|Geist/);
+    // ShipScope's variables point at the tokens; the three shared names are the tokens' own, never redefined here.
+    assert.doesNotMatch(css, /^\s*--(muted|ok|font-mono):/m);
+    const rootBlock = css.slice(css.indexOf(':root {'), css.indexOf('}', css.indexOf(':root {')));
+    assert.doesNotMatch(rootBlock, /#[0-9a-f]{3,6}\b|rgba?\(/i);
 });
 
 test('barsIcon lights the first N bars; ENV_BAR_COUNT and ICONS shape (every icon already raw())', () => {
     const { run } = loadApp();
     const svg = run('String(barsIcon(2))');
 
-    assert.equal((svg.match(/#ECEEF1/g) || []).length, 2);
-    assert.equal((svg.match(/#33373D/g) || []).length, 1);
-    assert.equal((run('String(barsIcon(0))').match(/#ECEEF1/g) || []).length, 0);
-    assert.equal((run('String(barsIcon(3))').match(/#33373D/g) || []).length, 0);
+    assert.equal((svg.match(/class="bar-on"/g) || []).length, 2);
+    assert.equal((svg.match(/class="bar-off"/g) || []).length, 1);
+    assert.equal((run('String(barsIcon(0))').match(/bar-on/g) || []).length, 0);
+    assert.equal((run('String(barsIcon(3))').match(/bar-off/g) || []).length, 0);
+    assert.doesNotMatch(svg, /fill=/); // colours come from style.css (.bar-on/.bar-off), not from the markup
     assert.deepEqual(JSON.parse(run('JSON.stringify(ENV_BAR_COUNT)')), { test: 1, qa: 2, prod: 3 });
     assert.deepEqual(JSON.parse(run('JSON.stringify(ENVIRONMENTS)')), ['test', 'qa', 'prod']);
     assert.ok(run('Object.values(ICONS).every(v => v instanceof SafeHtml && v.value.startsWith("<svg"))'));

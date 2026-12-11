@@ -48,7 +48,19 @@ test('the dashboard page: members only, signed-out users go through sign-in and 
     assert.strictEqual(res.headers['x-content-type-options'], 'nosniff');
     assert.match(res.headers['content-security-policy'], /script-src 'self';/);
     assert.match(res.body, /<script src="app-data\.js"><\/script>/);
-    assert.match((await app.inject({ method: 'GET', url: `/t/${tenantId}/theme.js`, cookies: { sid: alice } })).headers['content-type'], /javascript/);
+    assert.match((await app.inject({ method: 'GET', url: `/t/${tenantId}/app-switcher.js`, cookies: { sid: alice } })).headers['content-type'], /javascript/);
+    // The suite's look (S1): style.css imports design/tokens.css and the Inter files relative to the page.
+    const tokens = await app.inject({ method: 'GET', url: `/t/${tenantId}/design/tokens.css` });
+    assert.strictEqual(tokens.statusCode, 200);
+    assert.match(tokens.headers['content-type'], /^text\/css/);
+    assert.match(tokens.body, /--canvas:/);
+    const font = await app.inject({ method: 'GET', url: `/t/${tenantId}/design/fonts/inter-latin-ext.woff2` });
+    assert.strictEqual(font.statusCode, 200);
+    assert.strictEqual(font.headers['content-type'], 'font/woff2');
+    assert.strictEqual(font.rawPayload.subarray(0, 4).toString('latin1'), 'wOF2');
+    for (const url of [`/t/${tenantId}/theme.js`, `/t/${tenantId}/design/components.css`, `/t/${tenantId}/design/fonts/OFL.txt`, `/t/${tenantId}/design/fonts/..%2Ftokens.css`]) {
+        assert.ok([400, 404].includes((await app.inject({ method: 'GET', url, cookies: { sid: alice } })).statusCode), url);
+    }
     assert.ok(!/<link rel="preload" href="data\//.test(res.body), 'no preloads of data/*.json');
 
     assert.strictEqual((await app.inject({ method: 'GET', url: `/t/${tenantId}` })).headers.location, page);
