@@ -1,0 +1,31 @@
+/* The pages around signing in (S3c, the suite's canvas "SoftLogowanie"): the sign-in page and the refusal page
+   (lib/auth-pages.js) and the invitation page (invite.html). Only the suite's tokens, after /ui/style.css. */
+
+.auth-page { min-height: 100vh; }
+/* .dis-btn and .auth-problem set display, which would otherwise win over the hidden attribute. */
+.auth [hidden] { display: none !important; }
+.auth { max-width: 440px; margin: 0 auto; padding: var(--space-12) var(--space-4) var(--space-8); box-sizing: border-box; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.auth-tile { margin-bottom: var(--space-4); }
+.auth-title { margin: 0 0 var(--space-2); }
+.auth-lead { margin: 0 0 var(--space-6); }
+.auth-lead strong { color: var(--ink); font-weight: 600; }
+.auth-card { width: 100%; box-sizing: border-box; padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-4); text-align: left; box-shadow: var(--shadow-card); border-radius: var(--radius-xl); }
+.auth-primary, .auth-alt { width: 100%; }
+.auth-or { display: flex; align-items: center; gap: var(--space-3); color: var(--muted); font-size: var(--text-meta-size); }
+.auth-or::before, .auth-or::after { content: ""; flex: 1; border-top: 1px solid var(--line-soft); }
+.auth-note, .auth-problem { display: flex; gap: var(--space-2); align-items: flex-start; margin: 0; padding: var(--space-3); border-radius: var(--radius-md); font-size: var(--text-meta-size); line-height: 1.5; }
+.auth-note { background: var(--neutral-bg); border: 1px solid var(--line-soft); color: var(--ink-2); }
+.auth-note svg { color: var(--violet); flex: none; margin-top: 1px; }
+.auth-problem { background: var(--problem-bg); border: 1px solid var(--problem-line); color: var(--problem); }
+.auth-problem svg { flex: none; margin-top: 1px; }
+.auth-apps { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); margin-top: var(--space-6); }
+@media (max-width: 420px) { .auth-apps { gap: var(--space-1); } }
+.auth-app--current { border-color: var(--violet-line); background: var(--violet-soft); }
+.auth-foot { margin: var(--space-4) 0 0; color: var(--muted); font-size: var(--text-meta-size); }
+
+/* The invitation page: who invites you, as what, and Join. */
+.invite-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.invite-name { margin: 0; font-size: var(--text-card-title-size); font-weight: var(--text-card-title-weight); color: var(--ink); overflow-wrap: anywhere; }
+.invite-text { margin: 0; color: var(--ink-2); }
+.invite-actions { display: flex; flex-direction: column; gap: var(--space-2); }
+.invite-actions .dis-btn { width: 100%; }

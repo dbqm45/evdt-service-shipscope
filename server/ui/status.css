@@ -1,0 +1,24 @@
+/* The public status page (GET /status, lib/status-page.js; S3c): only the suite's tokens, after /ui/style.css. No
+   inline style on the page, so it needs nothing from the Content-Security-Policy's 'unsafe-inline' (S4). */
+
+.status-page { min-height: 100vh; }
+.status { max-width: 860px; margin: 0 auto; padding: var(--space-6) var(--space-4) var(--space-12); box-sizing: border-box; display: flex; flex-direction: column; gap: var(--space-4); }
+.status-bar { display: flex; align-items: center; gap: var(--space-2); font-weight: 600; }
+.status .dis-h1 { margin: var(--space-4) 0 0; }
+.status-top { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-4); border-radius: var(--radius-lg); border: 1px solid; font-weight: 600; }
+.status-top svg { width: 18px; height: 18px; flex: none; }
+.status-top--ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok); }
+.status-top--waiting { background: var(--waiting-bg); border-color: var(--waiting-line); color: var(--waiting); }
+.status-top--problem { background: var(--problem-bg); border-color: var(--problem-line); color: var(--problem); }
+.status-top--neutral { background: var(--neutral-bg); border-color: var(--neutral-line); color: var(--neutral); }
+.status-component { display: flex; flex-direction: column; gap: var(--space-3); box-shadow: var(--shadow-card); }
+.status-component__head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); }
+.status-component__name { margin: 0; font-size: var(--text-card-title-size); font-weight: var(--text-card-title-weight); }
+.status-component__head .dis-hint { margin: 2px 0 0; }
+.status-days { display: flex; gap: 2px; height: 28px; }
+.status-day { flex: 1; min-width: 2px; border-radius: 2px; background: var(--neutral-line); }
+.status-day.operational { background: var(--ok); }
+.status-day.degraded { background: var(--waiting); }
+.status-day.outage { background: var(--problem); }
+.status-component__foot { display: flex; justify-content: space-between; color: var(--muted); font-size: var(--text-meta-size); }
+.status-foot { color: var(--muted); font-size: var(--text-meta-size); }

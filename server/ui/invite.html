@@ -3,35 +3,31 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>ShipScope — Invitation</title>
+    <title>DI Release — Invitation</title>
     <link rel="icon" type="image/svg+xml" href="/ui/favicon.svg">
     <link rel="stylesheet" href="/ui/style.css">
-    <link rel="stylesheet" href="/ui/settings.css">
+    <link rel="stylesheet" href="/ui/auth.css">
 </head>
-<body>
-<div class="wrap settings">
-    <header>
-        <div class="brand">
-            <div class="mark">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg>
-            </div>
-            <div class="brand-text"><span class="brand-name">ShipScope</span><span class="brand-sep">/</span><span class="brand-page">Invitation</span></div>
+<body class="dis-app auth-page">
+<!-- The page an invitation link opens (S3c, in the look of the suite's sign-in page): invite.js fills it in. -->
+<main class="auth">
+    <span class="dis-mark-tile dis-mark-tile--lg auth-tile" aria-hidden="true"><img src="/ui/design/marks/di-release.svg" alt=""></span>
+    <h1 class="dis-h1 auth-title" id="inviteTitle">Invitation</h1>
+    <p class="dis-lead auth-lead">A workspace in <strong>DI Release</strong></p>
+    <section class="dis-card auth-card" aria-live="polite">
+        <div class="invite-head">
+            <p class="invite-name" id="inviteName"></p>
+            <span class="dis-pill dis-pill--neutral" id="inviteRole" hidden></span>
         </div>
-    </header>
-    <main>
-        <section class="panel settings-section">
-            <div class="panel-head"><h2 id="inviteTitle">Invitation</h2></div>
-            <div class="settings-body">
-                <p class="settings-loading" id="inviteText">Loading…</p>
-                <div class="settings-actions">
-                    <button type="button" class="btn btn-primary" id="inviteAccept" hidden>Join the workspace</button>
-                    <a class="btn" id="inviteOpen" hidden>Open the dashboard</a>
-                </div>
-                <p class="settings-error" id="inviteError" hidden></p>
-            </div>
-        </section>
-    </main>
-</div>
+        <p class="invite-text" id="inviteText">Loading…</p>
+        <div class="invite-actions" id="inviteActions" hidden>
+            <button type="button" class="dis-btn dis-btn--primary" id="inviteAccept" hidden>Join the workspace</button>
+            <a class="dis-btn dis-btn--primary" id="inviteOpen" hidden>Open the dashboard</a>
+        </div>
+        <p class="auth-problem" id="inviteError" role="alert" hidden></p>
+    </section>
+    <p class="auth-foot">An invitation link works once and expires after a week.</p>
+</main>
 <script src="/ui/invite.js"></script>
 </body>
 </html>

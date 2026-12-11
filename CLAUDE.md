@@ -84,7 +84,13 @@ localhost.
   at `/ui/design/…` and `/t/<tenantId>/design/…`, so the CSP's `font-src 'self'` holds; `style-src` keeps
   `'unsafe-inline'` until S4. The state icons of `design/icons/` are copied into `STATE_ICONS` (`docs/app-icons.js`,
   `test/app-components.test.js` compares them). The first-run wizard is in the suite's look
-  (S3b, below); not yet: `GET /status` and the invitation page keep their own look (S3c).
+  (S3b, below), and so are the pages around signing in (S3c): `lib/auth-pages.js` renders the sign-in page
+  (`/auth/login` with the suite: work account first, GitHub second, the suite's marks as a decorative row, no
+  Atlassian button) and the refusal page every sign-in failure answers to a browser (`Accept: text/html`; the message
+  and "Try again" to `signInUrl()` with the same `returnTo`; any other client keeps the JSON), both without a script and
+  on `ui/auth.css`; the invitation page (`ui/invite.html`/`invite.js`, `invitationView()`) uses the same layout, and
+  `GET /status` (`lib/status-page.js`) is light only, on `dis-*` pills, the state icons and `ui/status.css`, with no
+  inline style.
 - `server/` is a separate dependency boundary: its own `package.json`, `node_modules/` (gitignored) and `test/`.
   Root `npm test` never runs `server/test/`. Run `npm install && npm test` inside `server/` (real-Postgres tests need
   `TEST_DATABASE_URL`, see `server/README.md`).

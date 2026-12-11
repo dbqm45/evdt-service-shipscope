@@ -532,19 +532,26 @@ test('getting started: the checklist renders progress; once GitHub is done it ca
 });
 
 test('invitation page: what an invitee sees -- join, already a member, or a link that no longer works', () => {
-    const { invitationView } = require('../ui/invite.js');
+    const { invitationView, INVALID_VIEW } = require('../ui/invite.js');
     const tenant = { id: 't1', name: 'Acme <Corp>' };
-    assert.deepStrictEqual(invitationView({ tenant, role: 'member', status: 'pending', alreadyMember: false }),
-        { title: 'Join Acme <Corp>', text: 'You are invited to join Acme <Corp> on ShipScope as a member (you see everything; admins change settings).', accept: true, open: null });
-    assert.match(invitationView({ tenant, role: 'admin', status: 'pending', alreadyMember: false }).text, /as an admin/);
-    assert.deepStrictEqual(invitationView({ tenant, role: 'member', status: 'pending', alreadyMember: true }),
-        { title: 'Acme <Corp>', text: 'You are already a member of Acme <Corp>.', accept: false, open: '/t/t1/' });
-    for (const [status, text] of [['accepted', /already been used/], ['revoked', /withdrawn/], ['expired', /expired/]]) {
+    assert.deepStrictEqual(invitationView({ tenant, role: 'member', status: 'pending', alreadyMember: false }), {
+        title: 'You are invited', name: 'Acme <Corp>', pill: { label: 'Member', tone: 'neutral' },
+        text: 'You are invited to join Acme <Corp> on DI Release as a member (you see everything; admins change settings).', accept: true, open: null,
+    });
+    const admin = invitationView({ tenant, role: 'admin', status: 'pending', alreadyMember: false });
+    assert.match(admin.text, /as an admin/);
+    assert.deepStrictEqual(admin.pill, { label: 'Admin', tone: 'neutral' });
+    assert.deepStrictEqual(invitationView({ tenant, role: 'member', status: 'pending', alreadyMember: true }), {
+        title: 'You are already a member', name: 'Acme <Corp>', pill: { label: 'Already a member', tone: 'ok' },
+        text: 'You are already a member of Acme <Corp>.', accept: false, open: '/t/t1/',
+    });
+    for (const [status, label, text] of [['accepted', 'Used', /already been used/], ['revoked', 'Withdrawn', /withdrawn/], ['expired', 'Expired', /expired/]]) {
         const view = invitationView({ tenant, role: 'member', status, alreadyMember: false });
-        assert.deepStrictEqual([view.accept, view.open], [false, null], status);
+        assert.deepStrictEqual([view.title, view.accept, view.open, view.pill], ['This link no longer works', false, null, { label, tone: 'waiting' }], status);
         assert.match(view.text, text);
         assert.match(view.text, /Ask an admin of Acme <Corp> for a new link/);
     }
+    assert.deepStrictEqual([INVALID_VIEW.accept, INVALID_VIEW.pill.tone], [false, 'problem']);
 });
 
 test('settings page: GitHub -- the service catalog (AN4): its source and state, and the role it gives a repo', async (t) => {
@@ -1014,7 +1021,7 @@ test('settings page route: members only (any role), signed-out users go through 
 
 test('settings assets: only the page\'s own scripts and styles, plus the dashboard files they reuse', async (t) => {
     const { app } = await setup(t);
-    for (const [name, type] of [['settings.js', /javascript/], ['start.js', /javascript/], ['invite.js', /javascript/], ['design/tokens.css', /^text\/css/], ['design/components.css', /^text\/css/], ['design/fonts/inter-latin.woff2', /^font\/woff2$/], ['design/marks/di-release.svg', /svg/], ['settings.css', /css/], ['style.css', /css/], ['app-html.js', /javascript/], ['favicon.svg', /svg/]]) {
+    for (const [name, type] of [['settings.js', /javascript/], ['start.js', /javascript/], ['invite.js', /javascript/], ['design/tokens.css', /^text\/css/], ['design/components.css', /^text\/css/], ['design/fonts/inter-latin.woff2', /^font\/woff2$/], ['design/marks/di-release.svg', /svg/], ['settings.css', /css/], ['auth.css', /css/], ['status.css', /css/], ['style.css', /css/], ['app-html.js', /javascript/], ['favicon.svg', /svg/]]) {
         const res = await app.inject({ method: 'GET', url: `/ui/${name}` });
         assert.strictEqual(res.statusCode, 200, name);
         assert.match(res.headers['content-type'], type, name);
@@ -1065,6 +1072,29 @@ test('get started, steps 3 and 4: /t/<id>/start is the workspace admins\' wizard
     const anonymous = await app.inject({ method: 'GET', url: `/t/${tenantId}/start` });
     assert.strictEqual(anonymous.statusCode, 302);
     assert.strictEqual(anonymous.headers.location, `/auth/github/login?returnTo=${encodeURIComponent(`/t/${tenantId}/start`)}`);
+    assert.strictEqual((await signInWithRedirect(app, 'alice', anonymous.headers.location)).location, `/t/${tenantId}/start`, 'back to the wizard after sign-in');
+});
+
+test('a failed GitHub sign-in: a page with "Try again" for a browser, the same JSON for anything else', async (t) => {
+    const { app } = await setup(t);
+    const json = await app.inject({ method: 'GET', url: '/auth/github/callback?code=x&state=forged' });
+    assert.deepStrictEqual([json.statusCode, json.json()], [400, { error: 'Invalid or expired sign-in attempt; please start again' }]);
+    const page = await app.inject({
+        method: 'GET', url: '/auth/github/callback?code=x&state=forged',
+        headers: { accept: 'text/html,application/xhtml+xml,*/*;q=0.8' },
+        cookies: { oauth_state: 'expected', oauth_return_to: '/start' },
+    });
+    assert.strictEqual(page.statusCode, 400);
+    assert.match(page.headers['content-type'], /^text\/html/);
+    assert.match(page.headers['content-security-policy'], /script-src 'self'/);
+    assert.match(page.body, /<title>DI Release — Sign-in failed<\/title>/);
+    assert.match(page.body, /Invalid or expired sign-in attempt; please start again/);
+    assert.match(page.body, /href="\/auth\/github\/login\?returnTo=%2Fstart">Try again/, 'back to where the sign-in began');
+    const forged = await app.inject({
+        method: 'GET', url: '/auth/github/callback?code=x&state=forged', headers: { accept: 'text/html' },
+        cookies: { oauth_state: 'expected', oauth_return_to: '//evil.example' },
+    });
+    assert.match(forged.body, /href="\/auth\/github\/login">Try again/, 'a return address outside the allowlist is dropped');
 });
 
 test('Sources: reading flags from an endpoint -- addresses per environment, a token never shown back, Test, the signing secret', async () => {

@@ -239,6 +239,16 @@ Dwie umiejętności, które się przydadzą:
     z opisem roli i przyciskiem **Join the workspace**. Kliknij go. Powinno przenieść na dashboard workspace'u.
     Drugie konto widzi ustawienia bez przycisków zmian. U Ciebie w sekcji **Workspace** widać nowego członka.
     Ponowne otwarcie tego samego linku pokazuje „You are already a member”.
+    Strona zaproszenia ma wygląd suity: znak DI Release, karta z nazwą workspace'u i pigułką roli, jeden czarny
+    przycisk. Link z jednym zmienionym znakiem pokazuje „Invitation not found” z czerwoną pigułką „Not valid”.
+
+23c. Logowanie w wyglądzie suity (serwer z `SUITE_ISSUER`): w oknie incognito otwórz `<adres>/auth/login`. Powinna
+    być strona „Sign in to Delivery Intelligence”: czarny przycisk **Continue with work account**, pod nim **GitHub**,
+    szara notka z kłódką i rząd znaków aplikacji suity (pierwszy, DI Release, podświetlony). Na telefonie znaki mieszczą
+    się w jednym rzędzie. Otwórz `<adres>/auth/github/callback?code=x&state=y`: strona „Sign-in did not work” z
+    czerwonym komunikatem i **Try again**, który prowadzi z powrotem do logowania. Otwórz `<adres>/status`: jasna
+    strona z zielonym paskiem „All systems operational” (albo żółtym/czerwonym przy awarii), karty komponentów z
+    pigułką stanu i paskami 90 dni.
 24. Jako jedyny admin kliknij **Leave** przy sobie. Powinien pojawić się czerwony komunikat, a Ty zostajesz w
     workspace (ostatniego admina nie da się usunąć).
 

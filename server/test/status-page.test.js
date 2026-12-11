@@ -31,12 +31,14 @@ test('statusModel: each day by its worst share, uptime counting degraded as up, 
     assert.strictEqual(statusModel({ health: null, rows: [], now: NOW }).overall, 'unknown', 'the database could not be read');
 });
 
-test('renderStatusPage: one section per component, bars per day, no script', () => {
+test('renderStatusPage: one card per component in the suite\'s look, bars per day, no script and no inline style', () => {
     const model = statusModel({ health: { status: 'down', checks: { heartbeat: { status: 'fail' } } }, rows: [], now: NOW });
     const page = renderStatusPage({ ...model, version: '0.2.45', now: NOW });
-    assert.match(page, /<div class="top outage">Part of ShipScope is down<\/div>/);
-    assert.match(page, /<strong>Background worker<\/strong>.*<span class="s outage">Outage<\/span>/s);
-    assert.strictEqual((page.match(/class="d /g) || []).length, STATUS_DAYS);
+    assert.match(page, /<div class="status-top status-top--problem"><svg width="12" height="12" aria-hidden="true"[^>]*>.*<\/svg><span>Part of DI Release is down<\/span><\/div>/);
+    assert.match(page, /<h2 class="status-component__name">Background worker<\/h2>.*<span class="dis-pill dis-pill--problem"><svg[^>]*>.*<\/svg>Outage<\/span>/s);
+    assert.strictEqual((page.match(/class="status-day /g) || []).length, STATUS_DAYS);
+    assert.match(page, /<link rel="stylesheet" href="\/ui\/status\.css">/);
+    assert.doesNotMatch(page, /<style|style="/, 'no inline style (S4)');
     assert.match(page, /no data/);
     assert.doesNotMatch(page, /<script/i);
     assert.match(page, /Updated 2026-10-25 12:00 UTC · version 0\.2\.45/);
