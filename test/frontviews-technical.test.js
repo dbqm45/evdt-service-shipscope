@@ -173,63 +173,6 @@ test('flagDivergesInEnv only fires when build and runtime-be disagree', () => {
     assert.equal(ev("flagDivergesInEnv('missing','prod')"), false);
 });
 
-test('renderSummaryCards: empty data', () => {
-    const { run, setState, html } = loadApp();
-
-    setState({});
-    run('renderSummaryCards()');
-    const out = html('summaryGrid');
-
-    assert.ok(out.includes('Services tracked'));
-    assert.ok(!/>\s*,\s*</.test(out));
-});
-
-test('renderSummaryCards: behind prod, failed deploys today and diverging flags', () => {
-    const { run, setState, html } = loadApp();
-
-    setState({
-        deployments: [
-            dep({ id: 1, component: 'a', driftBehind: { behindEnv: 'qa', commitCount: 2 } }),
-            dep({ id: 2, component: 'b', environment: 'test', status: 'failure' }),
-            dep({ id: 3, component: 'c', deployedAt: ago(0, 3) }),
-        ],
-        flagsMeta: { f1: {}, f2: {} },
-        flagStates: { f1: { prod: { build: flagEntry(true), 'runtime-be': flagEntry(false) } }, f2: { qa: { build: flagEntry(true) } } },
-    });
-    run('renderSummaryCards()');
-    const out = html('summaryGrid');
-
-    assert.ok(out.includes('1 service differ'));
-    assert.ok(out.includes('1 failed'));
-});
-
-test('renderSummaryCards: plural behind note', () => {
-    const { run, setState, html } = loadApp();
-    const behind = { behindEnv: 'qa', commitCount: 1 };
-
-    setState({
-        deployments: [dep({ id: 1, component: 'a', driftBehind: behind }), dep({ id: 2, component: 'b', driftBehind: behind })],
-    });
-    run('renderSummaryCards()');
-    assert.ok(html('summaryGrid').includes('2 services differ'));
-});
-
-test('envCardHeaderHtml: first env, behind and in-sync notes', () => {
-    const { run, setState } = loadApp();
-
-    setState({ deployments: [
-        dep({ id: 1, component: 'a', environment: 'qa', driftBehind: { behindEnv: 'test', commitCount: 3 } }),
-        dep({ id: 2, component: 'b', environment: 'qa' }),
-        dep({ id: 3, component: 'a', environment: 'test' }),
-    ] });
-    const head = (env, i, comps) => String(run(`envCardHeaderHtml('${env}', ${i}, ${JSON.stringify(comps)})`));
-
-    assert.ok(head('test', 0, ['a']).includes('latest builds'));
-    assert.ok(head('qa', 1, ['a', 'b']).includes('1 differ from TEST'));
-    assert.ok(head('qa', 1, ['b']).includes('in sync with TEST'));
-    assert.ok(head('prod', 2, []).includes('in sync with QA'));
-});
-
 test('buildComponentRow: not deployed row escapes name, description and shows the flags-not-tracked icon', () => {
     const { run, setState } = loadApp();
 
@@ -264,75 +207,291 @@ test('buildComponentRow: the name\'s tooltip names the catalog\'s services and t
     assert.equal(run('componentTitleText(null)'), '');
 });
 
-test('buildComponentRow: deployed row with link, drift notes and click handler', () => {
-    const { run, setState, el } = loadApp();
+test('envCardHeaderHtml: the stage, its last deployment and the number of services', () => {
+    const { run, setState } = loadApp();
 
-    setState({ deployments: [dep({
-        component: 'c', version: `v1.2.3${EVIL}`, commitUrl: 'https://x/?a=1&b="2"', environment: 'qa', status: 'success',
-        driftBehind: { behindEnv: 'test', commitCount: 2, untestedIn: 'test', untestedCommitCount: 4 },
-    })] });
-    const row = run("buildComponentRow('c', 'qa')");
+    setState({ deployments: [dep({ component: 'a', environment: 'qa', deployedAt: ago(120) }), dep({ id: 2, component: 'b', environment: 'qa', deployedAt: ago(5) })] });
+    const qa = String(run("envCardHeaderHtml('qa', ['a', 'b'])"));
+    const test_ = String(run("envCardHeaderHtml('test', ['a'])"));
+
+    assert.ok(qa.includes('env-chip env-chip-qa'));
+    assert.ok(qa.includes('>QA<'));
+    assert.ok(qa.includes('last deploy 5 min ago'), qa);
+    assert.ok(qa.includes('2 services'));
+    assert.ok(test_.includes('>test<'), 'TEST is written in lower case, as on the canvas');
+    assert.ok(test_.includes('no deployments yet'));
+    assert.ok(test_.includes('1 service') && !test_.includes('1 services'));
+});
+
+test('serviceStageState: one state per service and stage, from the newest deployment and its flags', () => {
+    const { ev, setState } = loadApp();
+    const v = s => ({ state: s, rollout: s === 'partial' ? 20 : null, enabled: s === 'on', changedAt: ago(0) });
+    const kind = (c, e = 'prod') => (ev(`serviceStageState('${c}', '${e}')`) || {}).kind || null;
+
+    setState({
+        deployments: [
+            dep({ id: 1, component: 'ok', version: '1.0.0', deployedAt: ago(60) }),
+            dep({ id: 2, component: 'bad', version: '1.0.0', deployedAt: ago(60) }),
+            dep({ id: 3, component: 'bad', version: '1.1.0', status: 'failed', deployedAt: ago(5) }),
+            dep({ id: 4, component: 'back', version: '2.9.0', deployedAt: ago(0, 2) }),
+            dep({ id: 5, component: 'back', version: '2.8.0', deployedAt: ago(5), rollback: { toRef: 'v2.8.0' } }),
+            dep({ id: 6, component: 'on' }), dep({ id: 7, component: 'off' }), dep({ id: 8, component: 'mix' }),
+        ],
+        flagStatesByComponent: {
+            f1: { prod: { on: v('on'), off: v('off'), mix: v('on') } },
+            f2: { prod: { on: v('on'), off: v('off'), mix: v('partial') } },
+        },
+    });
+
+    assert.equal(kind('ok'), 'deployed');
+    assert.equal(kind('nowhere'), null);
+    assert.equal(kind('ok', 'qa'), null);
+    assert.deepEqual(ev("(({ kind, label, tone, note }) => ({ kind, label, tone, note }))(serviceStageState('bad', 'prod'))"),
+        { kind: 'failed', label: 'Failed', tone: 'problem', note: '1.1.0 failed' });
+    assert.deepEqual(ev("(({ kind, tone, note }) => ({ kind, tone, note }))(serviceStageState('back', 'prod'))"),
+        { kind: 'rolledback', tone: 'problem', note: 'was 2.9.0' });
+    assert.equal(kind('on'), 'released');
+    assert.equal(ev("serviceStageState('on', 'prod').title"), 'Users see it — 2 flags: 2 on, 0 off');
+    assert.equal(kind('off'), 'hidden');
+    assert.equal(ev("serviceStageState('off', 'prod').tone"), 'neutral');
+    assert.equal(kind('mix'), 'partial');
+    assert.equal(ev("serviceStageState('mix', 'prod').title"), 'Some of it is visible — 2 flags: 1 on, 0 off, 1 partly on');
+
+    // Only a failure with nothing successful before it: no version to compare, no note.
+    setState({ deployments: [dep({ component: 'new', status: 'failed' })] });
+    assert.deepEqual(ev("(({ kind, note }) => ({ kind, note }))(serviceStageState('new', 'prod'))"), { kind: 'failed', note: '' });
+
+    // Data without per-service states: the flags whose metadata lists the service, read from the legacy slots.
+    setState({ deployments: [dep({ component: 'svc' })], flagsMeta: { k: { components: ['svc'] }, other: { components: ['x'] } },
+        flagStates: { k: { prod: { build: flagEntry(false) } } } });
+    assert.equal(kind('svc'), 'hidden');
+    assert.equal(ev("serviceStageState('svc', 'prod').title"), 'Deployed, behind its flags — 1 flag: 0 on, 1 off');
+});
+
+test('buildComponentRow: a deployed row shows its version, notes and state pill, and opens Deployment history', () => {
+    const { run, setState, el, ctx } = loadApp();
+    let shown = null;
+
+    setState({ deployments: [
+        dep({ id: 1, component: 'c', version: `v1.2.3${EVIL}`, commitUrl: 'https://x/?a=1&b="2"', environment: 'qa', skippedEnv: 'test' }),
+    ] });
+    ctx.showView = v => { shown = v; };
+    const row = run("buildComponentRow('c', 'qa', true)");
 
     assert.ok(row.innerHTML.includes('href="https://x/?a=1&amp;b=&quot;2&quot;"'));
     assert.ok(!row.innerHTML.includes(EVIL));
-    // One control with the same short label whatever the numbers; counts ride along in data-* for the modal only.
-    assert.ok(row.innerHTML.includes('Diff to TEST'));
-    assert.ok(!row.innerHTML.includes('behind TEST'));
-    assert.ok(row.innerHTML.includes('drift-info-btn drift-note'));
-    assert.ok(row.innerHTML.includes('data-behind="2"'));
-    assert.ok(row.innerHTML.includes('data-skipped="4"'));
-    assert.ok(row.innerHTML.includes('data-diff="null"'));
-    assert.equal(row.innerHTML.split('<button').length - 1, 1);
+    assert.ok(row.innerHTML.includes('FE on, BE off · skipped TEST'));
+    assert.ok(row.innerHTML.includes('dis-pill dis-pill--ok'));
+    assert.ok(row.innerHTML.includes('Deployed'));
+    assert.ok(!row.innerHTML.includes('<button'), 'the drift moved to the panel below the cards');
+    assert.equal(row.dataset.status, 'success');
+    assert.ok(!row.classes.has('comp-row-empty'));
 
     el('filterDeployRange').value = '7';
     row.onclick();
     assert.equal(el('filterEnv').value, 'qa');
     assert.equal(el('filterComponent').value, 'c');
     assert.equal(el('filterDeployRange').value, '');
-    assert.ok(String(el('timeline').innerHTML).includes('deploy-item'));
+    assert.equal(shown, 'history');
+
+    setState({ deployments: [dep({ component: 'c', version: 'abc1234', environment: 'test' })] });
+    const plain = run("buildComponentRow('c', 'test')");
+
+    assert.ok(!plain.innerHTML.includes('<a href'));
+    assert.ok(!plain.innerHTML.includes('FE on, BE off'));
+
+    const empty = run("buildComponentRow('c', 'prod')");
+
+    assert.ok(empty.classes.has('comp-row-empty'));
+    assert.ok(empty.innerHTML.includes('not deployed'));
+    assert.ok(!empty.innerHTML.includes('dis-pill'));
 });
 
-test('buildComponentRow: same version label on different commits still shows the plain "Diff to" button', () => {
+test('stageDriftItems: one item per service and stage that differs from the stage before, with what the modal takes', () => {
+    const { ev, setState } = loadApp();
+
+    setState({ componentsOrder: [{ name: 'b' }, { name: 'a' }], deployments: [
+        dep({ id: 1, component: 'a', environment: 'prod', driftBehind: { behindEnv: 'qa', commitCount: 4, untestedIn: 'qa', untestedCommitCount: 1, diff: { files: 5, paths: ['x.js', 'y.js', 'z.js', 'w.js'], ignored: 0 } } }),
+        dep({ id: 2, component: 'b', environment: 'qa', driftBehind: { behindEnv: 'test', diff: { unknown: true } } }),
+        dep({ id: 3, component: 'b', environment: 'prod', version: 'v2.0.0', rollback: { toRef: 'v2.0.0' }, driftBehind: { behindEnv: 'qa', commitCount: 1, diff: { files: 1, paths: ['only.js'], ignored: 0 } } }),
+        dep({ id: 4, component: 'a', environment: 'qa', driftBehind: { untestedIn: 'test', untestedCommitCount: 2 } }),
+        dep({ id: 5, component: 'a', environment: 'test', driftBehind: null }),
+    ] });
+    const items = ev('stageDriftItems()');
+
+    assert.deepEqual(items.map(i => `${i.component}:${i.from}->${i.to}`), ['b:test->qa', 'a:test->qa', 'b:qa->prod', 'a:qa->prod']);
+    assert.equal(items[0].title, 'b: QA may differ from TEST');
+    assert.equal(items[1].title, 'a: QA and TEST have different commits');
+    assert.equal(items[1].detail, '2 commits apart in Git history.');
+    assert.equal(items[2].title, 'b: QA and PROD differ in 1 file');
+    assert.match(items[2].detail, /^only\.js\. PROD rolled back to v2\.0\.0 /);
+    assert.equal(items[3].title, 'a: QA and PROD differ in 5 files');
+    assert.equal(items[3].detail, 'x.js, y.js, z.js and 2 more.');
+    assert.deepEqual(items[3].modal, { env: 'QA', behind: 4, skipped: 1, sameVersion: false, diff: JSON.stringify({ files: 5, paths: ['x.js', 'y.js', 'z.js', 'w.js'], ignored: 0 }), cellEnv: 'prod', component: 'a' });
+});
+
+test('stageFlagMismatches: "FE on, BE off" of every flag-linked key, loaded or not, one item per stage, services and flags', () => {
+    const { ev, setState } = loadApp();
+    const v = s => ({ state: s, rollout: null, enabled: s === 'on', changedAt: ago(0) });
+
+    setState({
+        componentsOrder: [{ name: 'web', flagCoverage: 'tracked', serviceType: 'FE' }, { name: 'api', flagCoverage: 'tracked', serviceType: 'BE' }],
+        flagsMeta: { fe: { jiraKeys: ['K-1', 'K-2'], components: ['web'] }, be: { jiraKeys: ['K-1', 'K-2'], components: ['api'] } },
+        deployments: [dep({ component: 'web', relatedIssues: ['K-1', 'K-2'] }), dep({ id: 2, component: 'api', relatedIssues: ['K-1'] })],
+        flagStatesByComponent: { fe: { prod: { web: v('on') } }, be: { prod: { api: v('off') } } },
+        jiraIssues: [{ key: 'K-3' }],
+    });
+    const items = ev('stageFlagMismatches()');
+
+    assert.equal(items.length, 2, 'K-2 has no code on api: a different warning than K-1\'s');
+    assert.deepEqual(items.map(i => [i.env, i.frontend, i.backend, i.backendGate, i.flags, i.issues]), [
+        ['prod', 'web', 'api', 'off', ['fe'], ['K-1']],
+        ['prod', 'web', 'api', 'absent', ['fe'], ['K-2']],
+    ]);
+    assert.equal(items[0].title, 'web shows a change api cannot serve on PROD');
+    assert.equal(items[0].detail, 'fe is on for web, and off for api. Affects K-1.');
+    assert.equal(items[1].detail, 'fe is on for web, and api does not have the code yet. Affects K-2.');
+
+    // A loaded issue counts with its sub-tasks: a flag on SUB-1 warns for the Story that holds it.
+    setState({
+        componentsOrder: [{ name: 'web', flagCoverage: 'tracked', serviceType: 'FE' }, { name: 'api', flagCoverage: 'tracked', serviceType: 'BE' }],
+        flagsMeta: { fe: { jiraKeys: ['SUB-1'], components: ['web'] }, be: { jiraKeys: ['SUB-1'], components: ['api'] } },
+        deployments: [dep({ component: 'web', relatedIssues: ['SUB-1'] }), dep({ id: 2, component: 'api', relatedIssues: ['SUB-1'] })],
+        flagStatesByComponent: { fe: { prod: { web: v('on') } }, be: { prod: { api: v('off') } } },
+        jiraIssues: [{ key: 'ST-1', subtaskKeys: ['SUB-1'] }],
+    });
+    assert.deepEqual(ev('stageFlagMismatches().map(i => i.issues)'), [['ST-1', 'SUB-1']]);
+
+    setState({});
+    assert.deepEqual(ev('stageFlagMismatches()'), []);
+});
+
+test('renderDriftPanel / compareQaProd: the panel lists drift and warnings, narrows to QA → PROD and wires its buttons', () => {
+    const { run, setState, el, html, ctx } = loadApp();
+    const v = s => ({ state: s, rollout: null, enabled: s === 'on', changedAt: ago(0) });
+    const opened = [];
+    let scrolled = 0;
+
+    setState({
+        componentsOrder: [{ name: 'web', flagCoverage: 'tracked', serviceType: 'FE' }, { name: 'api', flagCoverage: 'tracked', serviceType: 'BE' }],
+        flagsMeta: { fe: { jiraKeys: ['K-1'], components: ['web'] }, be: { jiraKeys: ['K-1'], components: ['api'] } },
+        deployments: [
+            dep({ component: 'web', relatedIssues: ['K-1'], driftBehind: { behindEnv: 'qa', diff: { files: 2, paths: ['a<b>.js'], ignored: 0 } } }),
+            dep({ id: 2, component: 'api', relatedIssues: ['K-1'] }),
+            dep({ id: 3, component: 'api', environment: 'qa', driftBehind: { behindEnv: 'test', diff: { files: 1, paths: ['q.js'], ignored: 0 } } }),
+        ],
+        flagStatesByComponent: { fe: { prod: { web: v('on') } }, be: { prod: { api: v('off') } } },
+        jiraIssues: [{ key: 'K-1' }],
+    });
+    el('driftPanel').scrollIntoView = () => { scrolled++; };
+    ctx.openDriftModal = m => opened.push(['modal', m]);
+    ctx.openFlag = k => opened.push(['flag', k]);
+
+    run('renderDriftPanel()');
+    let out = html('driftPanel');
+
+    assert.equal((out.match(/drift-item-files/g) || []).length, 2);
+    assert.equal((out.match(/drift-item-flag/g) || []).length, 1);
+    assert.ok(out.includes('a&lt;b&gt;.js'));
+    assert.ok(out.includes('TEST → QA') && out.includes('QA → PROD'));
+    assert.ok(!out.includes('data-drift-all'), 'nothing to reset while every stage is shown');
+
+    run('compareQaProd()');
+    out = html('driftPanel');
+    assert.equal(scrolled, 1);
+    assert.equal((out.match(/drift-item-files/g) || []).length, 1);
+    assert.ok(!out.includes('TEST → QA'));
+    assert.ok(out.includes('data-drift-all'));
+    assert.ok(out.includes('data-open-flag="fe"'));
+
+    const btn = dataset => { const b = { dataset }; b.closest = sel => (sel === Object.keys(dataset).map(k => `[data-${k.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)}]`)[0] ? b : null); return b; };
+
+    el('driftPanel').onclick({ target: btn({ driftDiff: '', env: 'QA', behind: '0', component: 'web' }) });
+    el('driftPanel').onclick({ target: btn({ openFlag: 'fe' }) });
+    assert.deepEqual(JSON.parse(JSON.stringify(opened)), [['modal', { env: 'QA', behind: '0', component: 'web' }], ['flag', 'fe']]);
+
+    el('driftPanel').onclick({ target: btn({ driftAll: '' }) });
+    assert.ok(html('driftPanel').includes('TEST → QA'), '"Show all stages" resets the scope');
+    el('driftPanel').onclick({ target: null });
+
+    setState({ deployments: [] });
+    run('renderDriftPanel()');
+    assert.ok(html('driftPanel').includes('Every stage runs the code the stage before it tested.'));
+});
+
+test('renderRecentDeploys: the five newest deployments, escaped, with their state and items', () => {
+    const { run, setState, html } = loadApp();
+
+    setState({ deployments: [
+        dep({ id: 1, component: `c${EVIL}`, version: 'v1', deployedAt: ago(1), relatedIssues: ['A-1', 'A-2', 'A-3', 'A-4', 'A-5'], durationMs: 95000 }),
+        dep({ id: 2, component: 'f', status: 'failed', deployedAt: ago(2), deployedBy: null }),
+        dep({ id: 3, component: 'r', rollback: { toRef: 'v0' }, deployedAt: ago(3), environment: 'qa' }),
+        ...[4, 5, 6, 7].map(id => dep({ id, component: `old${id}`, deployedAt: ago(10 + id) })),
+    ] });
+    run('renderRecentDeploys()');
+    const out = html('recentDeploys');
+
+    assert.ok(!out.includes(EVIL));
+    assert.ok(out.includes('A-1, A-2, A-3 +2'));
+    assert.ok(out.includes('Failed') && out.includes('by unknown'));
+    assert.ok(out.includes('Rollback') && out.includes('rollback by Ann'));
+    assert.ok(out.includes('Succeeded'));
+    assert.ok(out.includes('old4') && out.includes('old5') && !out.includes('old6') && !out.includes('old7'));
+    assert.ok(out.includes('href="#history"'));
+
+    setState({ deployments: [] });
+    run('renderRecentDeploys()');
+    assert.ok(html('recentDeploys').includes('No deployments yet.'));
+});
+
+test('openFlag opens the flag in the list below and scrolls to its row', () => {
+    const { run, ctx } = loadApp();
+    let scrolled = 0;
+    let selector = null;
+
+    ctx.renderFlags = () => {};
+    ctx.document.querySelector = sel => { selector = sel; return { scrollIntoView: () => { scrolled++; } }; };
+    run("openFlag('my-flag')");
+    assert.equal(run("openFlagDetails.has('my-flag')"), true);
+    assert.equal(selector, '.ff-row[data-flag="my-flag"]');
+    assert.equal(scrolled, 1);
+});
+
+test('buildEnvCard: a head and one row per service, or a placeholder', () => {
     const { run, setState } = loadApp();
 
-    setState({ deployments: [dep({
-        component: 'c', version: 'v1.4.19', environment: 'prod', status: 'success',
-        driftBehind: { behindEnv: 'qa', commitCount: 417, untestedIn: 'qa', untestedCommitCount: 325, sameVersion: true },
-    })] });
+    setState({ deployments: [dep({ component: 'a', environment: 'test' })] });
+    const empty = run("buildEnvCard('test', [])");
 
-    const row = run("buildComponentRow('c', 'prod')");
+    assert.equal(empty.compRows.size, 0);
+    assert.equal(empty.card.className, 'env-card env-card-test');
+    assert.equal(empty.card.children[0].children[0].textContent, 'no deployments');
 
-    assert.ok(row.innerHTML.includes('drift-info-btn'));
-    assert.ok(row.innerHTML.includes('Diff to QA'));
-    assert.ok(row.innerHTML.includes('data-same-version="1"'));
-    assert.ok(row.innerHTML.includes('data-behind="417"'));
-    assert.ok(row.innerHTML.includes('data-skipped="325"'));
-    assert.ok(!row.innerHTML.includes('417 / 325'));
+    const full = run("buildEnvCard('test', ['a', 'b'], new Set(['a']))");
+
+    assert.equal(full.compRows.size, 2);
+    assert.equal(full.card.children[0].children.length, 2);
+    assert.ok(full.compRows.get('a').innerHTML.includes('FE on, BE off'));
+    assert.ok(full.compRows.get('b').classes.has('comp-row-empty'));
 });
 
-test('buildComponentRow: a record with a file diff shows only "Diff to ENV" and clicking opens the modal', () => {
-    const { run, setState, el } = loadApp();
-    let shown = 0;
+test('renderMatrix builds three env cards with aligned rows, the drift panel and the recent deployments', () => {
+    const { run, setState, el, html } = loadApp();
 
-    setState({ deployments: [dep({
-        component: 'c', version: 'v1.4.19', environment: 'prod', status: 'success',
-        driftBehind: { behindEnv: 'qa', commitCount: 417, untestedIn: 'qa', untestedCommitCount: 325, sameVersion: true, diff: { files: 3, paths: ['a.js'], ignored: 0 } },
-    })] });
-    el('driftModal').showModal = () => { shown++; };
-    el('filterComponent').value = 'untouched';
+    setState({
+        componentsOrder: [{ name: 'b' }, { name: 'a' }],
+        deployments: [dep({ component: 'a', environment: 'test' }), dep({ id: 2, component: 'b', environment: 'prod' })],
+    });
+    run('renderMatrix()');
+    const m = el('matrix');
 
-    const row = run("buildComponentRow('c', 'prod')");
-
-    assert.ok(row.innerHTML.includes('Diff to QA'));
-    assert.ok(!row.innerHTML.includes('3 file'));
-    row.onclick({ target: { closest: () => ({ dataset: { env: 'QA', behind: '417', skipped: '325', sameVersion: '1', diff: JSON.stringify({ files: 3, paths: ['a.js'], ignored: 0 }) } }) } });
-
-    assert.equal(shown, 1);
-    assert.equal(el('filterComponent').value, 'untouched');
-    assert.ok(el('driftModal').innerHTML.includes('3 files differ'));
-    assert.ok(el('driftModal').innerHTML.includes('417 commit(s) on QA that PROD doesn'));
-    assert.ok(el('driftModal').innerHTML.includes('325 commit(s) on PROD that QA doesn'));
-    assert.ok(el('driftModal').innerHTML.includes('PROD - diff to QA') && el('driftModal').innerHTML.includes('<span class="drift-modal-service">c</span>'));
+    assert.equal(m.children.length, 3);
+    m.children.forEach(card => {
+        assert.equal(card.children[0].children.length, 2);
+        card.children[0].children.forEach(r => assert.equal(r.style.height, '70px'));
+    });
+    assert.ok(html('driftPanel').includes('Drift between stages'));
+    assert.ok(html('recentDeploys').includes('Recent deployments'));
 });
 
 test('openDriftModal: unknown and legacy states, singular file, ignored note and truncated path list', () => {
@@ -361,84 +520,6 @@ test('openDriftModal: unknown and legacy states, singular file, ignored note and
     assert.ok(!out.includes('File comparison not available') && !out.includes('Diff to TEST</h4>'));
 });
 
-test('buildComponentRow: non-version text, no commit URL and no drift', () => {
-    const { run, setState } = loadApp();
-
-    setState({ deployments: [dep({ component: 'c', version: 'abc1234', environment: 'test' })] });
-    const row = run("buildComponentRow('c', 'test')");
-
-    assert.ok(!row.innerHTML.includes('<a href'));
-    assert.ok(!row.innerHTML.includes('drift-note'));
-});
-
-test('buildFlagRow shows ON/OFF/missing with runtime-be precedence', () => {
-    const { run, setState } = loadApp();
-
-    setState({ flagStates: {
-        on: { prod: { build: flagEntry(true) } },
-        off: { prod: { build: flagEntry(true), 'runtime-be': flagEntry(false) } },
-    } });
-    const on = run("buildFlagRow('on', 'prod')");
-    const off = run("buildFlagRow('off', 'prod')");
-    const missing = run("buildFlagRow('on', 'qa')");
-    const unknown = run("buildFlagRow('ghost<b>', 'qa')");
-
-    assert.ok(on.innerHTML.includes('flag-on-text'));
-    assert.match(on.title, /^\[build\]/);
-    assert.ok(off.innerHTML.includes('flag-off-text'));
-    assert.match(off.title, /^\[runtime-be\]/);
-    assert.equal(on.dataset.flagKey, 'on');
-    assert.ok(missing.innerHTML.includes('flag-missing-text'));
-    assert.equal(missing.title, '');
-    assert.ok(unknown.innerHTML.includes('ghost&lt;b&gt;'));
-});
-
-test('buildEnvCard: empty components show a placeholder, otherwise one row per component and flag', () => {
-    const { run, setState } = loadApp();
-
-    setState({ deployments: [dep({ component: 'a', environment: 'test' })], flagStates: {} });
-    const empty = run("buildEnvCard('test', 0, [], [])");
-
-    assert.equal(empty.compRows.size, 0);
-
-    const full = run("buildEnvCard('test', 0, ['a', 'b'], [['k1', {}], ['k2', {}]])");
-
-    assert.equal(full.compRows.size, 2);
-    assert.equal(full.flagsList.children.length, 2);
-});
-
-test('renderMatrix builds three env cards, orders flags and binds hover once', () => {
-    const { run, setState, el } = loadApp();
-
-    setState({
-        componentsOrder: [{ name: 'b' }, { name: 'a' }],
-        deployments: [dep({ component: 'a', environment: 'test' }), dep({ id: 2, component: 'b', environment: 'prod' })],
-        flagsMeta: { zeta: {}, alpha: {} },
-        flagStates: { alpha: { prod: { build: flagEntry(true) } } },
-    });
-    run('renderMatrix()');
-    const m = el('matrix');
-
-    assert.equal(m.children.length, 3);
-    m.children.forEach(card => {
-        assert.equal(card.children[0].children.length, 2);
-        assert.deepEqual(card.children[2].children.map(r => r.dataset.flagKey), ['alpha', 'zeta']);
-        card.children[0].children.forEach(r => assert.equal(r.style.height, '70px'));
-    });
-    assert.equal(m.dataset.hoverBound, '1');
-    assert.equal(m.listeners.mouseover.length, 1);
-    run('renderMatrix()');
-    assert.equal(m.listeners.mouseover.length, 1);
-});
-
-test('renderMatrix with no data renders empty cards', () => {
-    const { run, setState, el } = loadApp();
-
-    setState({});
-    run('renderMatrix()');
-    assert.equal(el('matrix').children.length, 3);
-});
-
 test('equalizeComponentRowHeights snaps rows to the tallest and skips single-row components', () => {
     const { run, ctx } = loadApp();
     const mk = h => { const r = new El(); r.height = h; return r; };
@@ -448,55 +529,6 @@ test('equalizeComponentRowHeights snaps rows to the tallest and skips single-row
     run('equalizeComponentRowHeights(map)');
     assert.deepEqual([a, b, c].map(r => r.style.height), ['90px', '90px', '90px']);
     assert.equal(solo.style.height, undefined);
-});
-
-test('syncFlagsScroll mirrors scrollTop to siblings and ignores re-entrant events', () => {
-    const { run, ctx } = loadApp();
-    const mk = () => {
-        const e = new El();
-        let top = 0;
-
-        Object.defineProperty(e, 'scrollTop', { get: () => top, set: v => { top = v; e.sets = (e.sets || 0) + 1; e.fire('scroll'); } });
-
-        return e;
-    };
-    const [a, b, c] = [mk(), mk(), mk()];
-
-    ctx.list = [a, b, c];
-    run('syncFlagsScroll(list)');
-    a.scrollTop = 40;
-    assert.equal(b.scrollTop, 40);
-    assert.equal(c.scrollTop, 40);
-    assert.equal(b.sets, 1);
-    assert.equal(c.sets, 1);
-});
-
-test('bindFlagRowHover highlights the same flag everywhere and ignores other targets', () => {
-    const { run, ctx } = loadApp();
-    const m = new El();
-    const rows = [new El(), new El()];
-    let selector = null;
-
-    m.qsa = sel => { selector = sel; return rows; };
-    ctx.m = m;
-    run('bindFlagRowHover(m)');
-    run('bindFlagRowHover(m)');
-    assert.equal(m.listeners.mouseover.length, 1);
-
-    const target = new El();
-
-    target.dataset.flagKey = 'k1';
-    target.closest = () => target;
-    m.fire('mouseover', { target });
-    assert.equal(selector, '.flag-row[data-flag-key="k1"]');
-    assert.ok(rows.every(r => r.classes.has('flag-row-highlight')));
-    m.fire('mouseout', { target });
-    assert.ok(rows.every(r => !r.classes.has('flag-row-highlight')));
-
-    selector = null;
-    m.fire('mouseover', { target: { closest: () => null } });
-    m.fire('mouseover', { target: { closest: () => ({ dataset: {} }) } });
-    assert.equal(selector, null);
 });
 
 test('joinMeta drops falsy parts, separates the rest and escapes plain strings', () => {
@@ -856,31 +888,6 @@ test('renderFlags: sticky-header columns, ON/OFF pills, details drawer and none-
 
     assert.equal(reopened.split('aria-expanded="true"').length - 1, 1);
     assert.equal(reopened.split('aria-expanded="false"').length - 1, 1);
-});
-
-test('renderSummaryCards: Stale flags card counts cleanup candidates', () => {
-    const { run, setState, html } = loadApp();
-
-    setState({
-        deployments: [],
-        issueStatusIndex: { 'D-1': { statusCategory: 'done' }, 'W-1': { statusCategory: 'new' } },
-        flagsMeta: { old: { source: 'build', jiraKeys: ['D-1'] }, fresh: { source: 'build', jiraKeys: ['D-1'] }, open: { source: 'build', jiraKeys: ['W-1'] } },
-        flagStates: {
-            old: { prod: { build: flagEntry(true, ago(0, 90)) } },
-            fresh: { prod: { build: flagEntry(true, ago(0, 1)) } },
-            open: { prod: { build: flagEntry(true, ago(0, 90)) } },
-        },
-    });
-    run('renderSummaryCards()');
-
-    const out = html('summaryGrid');
-
-    assert.ok(out.includes('Stale flags'));
-    assert.match(out, /Stale flags<\/div>\s*<div class="summary-value">1 /);
-
-    setState({ deployments: [], issueStatusIndex: {}, flagsMeta: {}, flagStates: {} });
-    run('renderSummaryCards()');
-    assert.ok(html('summaryGrid').includes('no cleanup candidates'));
 });
 
 test('openDriftModal: shows the file diff first and the raw history counts separately', () => {

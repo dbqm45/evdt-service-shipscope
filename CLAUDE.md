@@ -690,14 +690,23 @@ deploy `d21` under `EVP-4288`) exercises the ghost-flag and open-bug badges in t
 whose code reached them; `ocppDeviationBadgeUiEnabled` (on in the back-office frontend on QA) the red "frontend on,
 backend off" warning on EBO-16702.
 
-**Technical view** (Environments) and **Deployment history.** Summary cards, the component × env matrix
-(`app-technical-matrix.js`) and the flags list (`app-technical-flags.js`); Deployment history
-(`app-technical-timeline.js`) is its own view (`#view-history`). Matrix rows have `min-height: 70px`
-and `10px 12px` padding; after each render, every component's rows across the three env cards are snapped to the
-tallest (no re-measure on resize). An env card shows only "Diff to ENV" (`driftNotesHtml()`); `openDriftModal()`
-shows the file diff, the Git history counts and "What this does not show". The timeline defaults to "Last 90 days"
-(`filterDeployRange`, display-only, unrelated to retention); clicking a deployment in the matrix clears it and opens
-Deployment history.
+**Technical view** (Environments, S3a after the suite's canvas) and **Deployment history.** Under the view's lead
+(`VIEWS[].lead`, `#viewLead`) and its actions (`#techActions`: Compare QA → PROD, Delivery summary): an env card per
+stage (`app-technical-matrix.js`, `EnvCardHeader`: chip, last deploy, number of services) with one row per service:
+name, version and a note (`was 2.9.0`, `FE on, BE off`, `skipped QA`) and one state pill, `serviceStageState()`: the
+newest deployment failed → Failed; the running one is a rollback → Rolled back; else by its flags on that stage
+(`componentFlagKeys()`, `flagStateFor()`): all on → Released, all off → Hidden, mixed → Partial, none → Deployed
+(no "Deploying": pending deployments are never stored). Then "Drift between stages" (`renderDriftPanel()`):
+`stageDriftItems()` from the records' `driftBehind` (Show diff → `openDriftModal()`: the file diff, the Git history
+counts and "What this does not show") and `stageFlagMismatches()`, the "FE on, BE off" warnings of every flag-linked
+key whatever its increment (`flagLinkedIssues()`; Open flag → `openFlag()`); Compare QA → PROD (`compareQaProd()`)
+narrows it, "Show all stages" widens it again. Then "Recent deployments" (`renderRecentDeploys()`, the newest
+`RECENT_DEPLOY_COUNT` = 5) and the flags list (`app-technical-flags.js`, every flag's state per stage); the KPI tiles
+and the per-card flag lists are gone. Deployment history (`app-technical-timeline.js`) is its own view
+(`#view-history`). Rows have `min-height: 64px`; after each render, every component's rows across the three env
+cards are snapped to the tallest (no re-measure on resize). The timeline defaults to "Last 90 days"
+(`filterDeployRange`, display-only, unrelated to retention); clicking a service's row clears it and opens Deployment
+history on that service and stage.
 The flags panel uses `issueStatusIndex` for `flagBlastRadius()`/`flagStaleWarning()` (`STALE_FLAG_DAYS` = 60).
 
 **Delivery summary** (always on; the code keeps the old name: `app-release-notes.js`,

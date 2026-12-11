@@ -147,17 +147,6 @@ function joinMeta(parts){
     return html`${parts.filter(Boolean).map((p, i) => (i === 0 ? p : html`${MetaDot()}${p}`))}`;
 }
 
-/* ---------- Summary cards (Technical view, Release Notes) ---------- */
-
-/** `tone`: '' (neutral), 'warn' or 'ok' — colors the note next to the value. */
-function SummaryCard({ label, value, note, tone = '' }){
-    return html`
-    <div class="summary-card">
-      <div class="summary-label">${label}</div>
-      <div class="summary-value">${value} <span class="${classNames('summary-note', tone && `summary-note-${tone}`)}">${note}</span></div>
-    </div>`;
-}
-
 /* ---------- Product view ---------- */
 
 /** "Current PI" snapshot card: name, an on-prod progress fill and the item counts. */
@@ -298,60 +287,86 @@ function UngroupedLabelRow(){
 
 /* ---------- Technical view: matrix ---------- */
 
-function EnvStatusNote({ text, warn = false }){
-    return html`<span class="${classNames('env-status-note', warn && 'env-status-warn')}">${text}</span>`;
-}
+/** The head of one env card: the stage's chip (`env-chip-<env>`), its name, `lastDeploy` and the service count. */
+function EnvCardHeader({ env, lastDeploy, serviceCount }){
+    const name = env === ENVIRONMENT.TEST ? env : env.toUpperCase();
 
-/** Title row of an env card; `icon` is the `barsIcon()` raw() SVG, `note` an `EnvStatusNote`. */
-function EnvCardHeader({ env, icon, serviceCount, note }){
     return html`
-      <div class="env-title-row">
-        <div class="env-title">${icon}${env}<span class="env-count">${serviceCount} service${serviceCount === 1 ? '' : 's'}</span></div>
-        ${note}
+      <div class="env-head">
+        <span class="env-chip env-chip-${env}" aria-hidden="true">${env.toUpperCase()}</span>
+        <span class="env-head-text"><span class="env-name">${name}</span><span class="env-last">${lastDeploy}</span></span>
+        <span class="env-count">${serviceCount} service${serviceCount === 1 ? '' : 's'}</span>
       </div>`;
 }
 
 function FlagsNotTrackedIcon(){
-    return html`<span class="flags-not-tracked-icon" title="Feature flags for this component aren't tracked in the Flags panel below yet — check with the owning team directly.">${ICONS.flag}</span>`;
+    return html`<span class="flags-not-tracked-icon" title="Feature flags for this service aren't tracked in the Feature flags list below yet — check with the owning team directly.">${ICONS.flag}</span>`;
 }
 
-/** Avatar plus name block of a matrix row. `.comp-name` is the flex row: avatar on the left, then a plain
- *  block "stack" holding the name line (and, once there's a deploy, `subline` underneath it) — the avatar never
- *  becomes part of that stack, so the version lines up under the name's own left edge. Only the name text
- *  truncates (`.comp-name-text`); the "flags not tracked" icon is a `flex:none` sibling so that warning
- *  stays visible even for a long component name. */
-function ComponentName({ name, kind, description = '', flagsNotTracked = false, subline = '' }){
+/** One state of the suite (`tone`: ok / progress / waiting / problem / neutral) as a `dis-pill` with its icon. */
+function StagePill({ label, tone, title = '' }){
+    const titleAttr = title ? html` title="${title}"` : '';
+
+    return html`<span class="dis-pill dis-pill--${tone}"${titleAttr}>${STATE_ICONS[tone] || STATE_ICONS.neutral}${label}</span>`;
+}
+
+/** A service's row in an env card: name (tooltip `description`), version (a `VersionLink` or ''), `note` and `pill`. */
+function ServiceRowContent({ name, description = '', flagsNotTracked = false, version, note = '', pill }){
     const titleAttr = description ? html` title="${description}"` : '';
 
     return html`
-        <div class="comp-name"${titleAttr}>
-          ${ComponentAvatar({ kind })}
-          <div class="comp-name-stack"><span class="comp-name-line"><span class="comp-name-text">${name}</span>${flagsNotTracked ? FlagsNotTrackedIcon() : ''}</span>${subline}</div>
-        </div>`;
+        <div class="comp-main">
+          <div class="comp-name"${titleAttr}><span class="comp-name-text">${name}</span>${flagsNotTracked ? FlagsNotTrackedIcon() : ''}</div>
+          <div class="comp-version">${version}${version && note ? ' · ' : ''}${note}</div>
+        </div>
+        ${pill}`;
 }
 
-function RelTime({ text }){
-    return html`<div class="rel-time">${text}</div>`;
-}
-
-function ComponentNotDeployedMeta(){
-    return html`<div class="comp-meta">${RelTime({ text: 'not deployed' })}</div>`;
-}
-
-function ComponentDeployedMeta({ status, version, driftNote = '' }){
+/** The "Drift between stages" panel. `items` are `DriftItem`s; `scope` names a narrowed view ("QA → PROD"); `info`
+ *  is how drift is measured (the head's tooltip). */
+function DriftPanel({ count, scope = '', empty, info = '', items }){
     return html`
-        <div class="comp-meta">
-          <div class="version">${StatusDot({ status })}${version}</div>
-          ${driftNote}
-        </div>`;
+      <div class="dis-frame__head drift-head">
+        <h2 class="dis-frame__title">${ICONS.sparkle}<span>Drift between stages${scope ? html` <span class="drift-scope">${scope}</span>` : ''}</span><span class="drift-count">${count}</span></h2>
+        <span class="drift-head-side">${scope ? html`<button type="button" class="dis-btn dis-btn--sm dis-btn--ghost" data-drift-all>Show all stages</button>` : ''}${info ? InfoTip({ text: info }) : ''}</span>
+      </div>
+      <div class="dis-card drift-list">${items.length ? items : html`<p class="drift-empty">${empty}</p>`}</div>`;
 }
 
-/** The single drift control of a matrix cell. `data-*` is read back by the click handler; `diffJson` is the
- *  JSON string of `driftBehind.diff`. */
-function DriftNoteButton({ env, behind, skipped, sameVersion, diffJson }){
-    const data = html`data-env="${env}" data-behind="${behind}" data-skipped="${skipped}" data-same-version="${sameVersion ? '1' : ''}" data-diff="${diffJson}"`;
+/** One drift item: `kind` 'files' (code differs) or 'flag' ("FE on, BE off"), a tag naming it and its button. */
+function DriftItem({ kind, title, detail, tag, action }){
+    return html`
+      <div class="dis-attn drift-item drift-item-${kind}">
+        <span class="${classNames('dis-attn__icon', kind === 'files' ? 'dis-attn__icon--waiting' : 'dis-attn__icon--problem')}">${kind === 'files' ? ICONS.file : ICONS.toggle}</span>
+        <div class="dis-attn__text"><div class="dis-attn__title">${title}</div><div class="dis-attn__note">${detail}</div></div>
+        <span class="${classNames('dis-tag', kind === 'files' ? 'drift-tag-waiting' : 'drift-tag-problem')}">${tag}</span>
+        ${action}
+      </div>`;
+}
 
-    return html`<button type="button" class="drift-info-btn drift-note" title="Diff to ${env} — click for details" ${data}>${ICONS.warn} Diff to ${env}</button>`;
+/** "Show diff": its `data-*` is exactly what openDriftModal() takes (read back with the dataset). */
+function DriftDiffButton({ env, behind, skipped, sameVersion, diff, cellEnv, component }){
+    return html`<button type="button" class="dis-btn dis-btn--sm" data-drift-diff data-env="${env}" data-behind="${behind}" data-skipped="${skipped}" data-same-version="${sameVersion ? '1' : ''}" data-diff="${diff}" data-cell-env="${cellEnv}" data-component="${component}">Show diff</button>`;
+}
+
+function OpenFlagButton({ flag }){
+    return html`<button type="button" class="dis-btn dis-btn--sm" data-open-flag="${flag}">Open flag</button>`;
+}
+
+/** The newest deployments (Environments screen). `rows`: `{ title, sub, env, items, status: { label, tone }, duration }`. */
+function RecentDeploysTable({ rows }){
+    return html`
+      <div class="dis-frame__head"><h2 class="dis-frame__title">Recent deployments</h2><a class="recent-all" href="#history">All deployments ›</a></div>
+      ${rows.length ? html`<div class="dis-scroll"><table class="dis-table recent-table">
+        <thead><tr><th scope="col">Deployment</th><th scope="col">Environment</th><th scope="col">Items</th><th scope="col">Status</th><th scope="col" class="num">Duration</th></tr></thead>
+        <tbody>${rows.map(r => html`<tr>
+          <td><div class="recent-title">${r.title}</div><div class="recent-sub">${r.sub}</div></td>
+          <td>${r.env}</td>
+          <td class="dis-mono">${r.items}</td>
+          <td>${StagePill({ label: r.status.label, tone: r.status.tone })}</td>
+          <td class="num">${r.duration}</td>
+        </tr>`)}</tbody>
+      </table></div>` : html`<div class="dis-card"><p class="drift-empty">No deployments yet.</p></div>`}`;
 }
 
 /** Plain `.drift-note` line (Flags panel): "possibly stale", "diverges from build default". */
@@ -373,17 +388,13 @@ function DriftModalContent({ headTitle, component = '', sections }){
         ${sections.map(DriftModalSection)}`;
 }
 
-/** Label + effective value of a flag in a matrix env card. `kind`: 'on' | 'off' | 'missing'. */
+/** Label + effective value of a flag (Feature flags list). `kind`: 'on' | 'off' | 'missing'. */
 function FlagStateText({ kind, title = '', cls = '' }){
     const text = kind === 'on' ? 'ON' : kind === 'off' ? 'OFF' : '—';
     const stateCls = kind === 'on' ? 'flag-on-text' : kind === 'off' ? 'flag-off-text' : 'flag-missing-text';
     const titleAttr = title ? html` title="${title}"` : '';
 
     return html`<span class="${classNames('flag-row-state', stateCls, cls)}"${titleAttr}>${text}</span>`;
-}
-
-function FlagRowContent({ name, state }){
-    return html`<span class="flag-row-name">${name}</span>${state}`;
 }
 
 function InfoTip({ text }){
