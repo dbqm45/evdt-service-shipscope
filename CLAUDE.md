@@ -83,8 +83,8 @@ localhost.
   `marks/di-release.svg` (`DESIGN_FILES`, `STYLE_PATTERN`/`FONT_PATTERN`/`MARK_PATTERN` in `lib/dashboard-assets.js`)
   at `/ui/design/…` and `/t/<tenantId>/design/…`, so the CSP's `font-src 'self'` holds; `style-src` keeps
   `'unsafe-inline'` until S4. The state icons of `design/icons/` are copied into `STATE_ICONS` (`docs/app-icons.js`,
-  `test/app-components.test.js` compares them). Not yet: `GET /status`, `/start` and the invitation page keep their
-  own look (S3).
+  `test/app-components.test.js` compares them). The first-run wizard is in the suite's look
+  (S3b, below); not yet: `GET /status` and the invitation page keep their own look (S3c).
 - `server/` is a separate dependency boundary: its own `package.json`, `node_modules/` (gitignored) and `test/`.
   Root `npm test` never runs `server/test/`. Run `npm install && npm test` inside `server/` (real-Postgres tests need
   `TEST_DATABASE_URL`, see `server/README.md`).
@@ -526,9 +526,18 @@ flag in `NODE_OPTIONS` or argv replaces it) and log one warning naming the flag 
   (`lib/dashboard-assets.js`); there `API_TENANT_ID` in `docs/app-data.js` switches `loadData()` to
   `/api/tenants/<tenantId>/dashboard-data` (`lib/dashboard-data.js`, the same `data/*.json` shapes) and never to
   `FALLBACK`. Settings live in `server/ui/` (`settings.html`/`settings.js` at `/t/<tenantId>/settings`, `start.html`
-  at `/start` for a first workspace, assets at `/ui/<name>` from an allowlist that also reuses `docs/style.css` and
+  + `start.js` for the first-run wizard, assets at `/ui/<name>` from an allowlist that also reuses `docs/style.css` and
   `docs/app-html.js`). `settings.js` is a classic script on `html` with pure `render*` pages and `data-action`
-  buttons/forms calling the JSON routes (which enforce roles), tested in `server/test/settings-ui.test.js`. One page
+  buttons/forms calling the JSON routes (which enforce roles), tested in `server/test/settings-ui.test.js`.
+  The first-run wizard (S3b, canvas board "SoftOnboarding"; `start.js`, the same pattern, `server/test/start-ui.test.js`):
+  step 1 is signing in; `/start` is step 2 (the sources to read: GitHub required, Jira only with the Atlassian app,
+  flags; the workspace's name; Continue = `POST /tenants`, the choice kept in `localStorage` per workspace) and
+  `/t/<tenantId>/start` (admins; a member goes to the dashboard, an outsider gets a 404) steps 3 and 4: `#connect`
+  installs the GitHub App and tracks repositories (Continue only once one is tracked, or without a GitHub App), connects
+  Jira and creates a flag source with a token, shown once; `#invite` makes an invitation link and links the dashboard.
+  The install and Jira routes take `?from=start` (else 400): `lib/wizard-return.js` keeps the workspace's id in the
+  `wizard_return` cookie and the end of the round trip (`routes/auth.js`, `routes/jira.js`) goes back to
+  `/t/<that id>/start` only for that same workspace, else to Settings as before. Settings → Getting started stays. One page
   at a time by hash (`PAGES`, `pageFromHash()`: `#general`, `#members`, `#github`, `#jira`, `#flags`, `#sources`,
   `#pdi`, `#danger` for admins, `#getting-started`; old `#workspace` = General), in the suite's shell like the dashboard
   (`dis-shell`, the menu `renderSidebar()` in `#settingsSidebar`: the workspace, the dashboard's views

@@ -47,6 +47,11 @@ const SESSION_COOKIE = 'sid';
 // FR-004: GitHub App installation round trip's last leg lives in both routes/github.js (sets it) and
 // routes/auth.js (reads it in the callback) — the only cookie genuinely shared across two route files.
 const LINK_COOKIE = 'gh_link';
+// The first-run wizard (S3b, ui/start.js): set with the workspace's id when its step 3 starts the GitHub App
+// installation or the Jira connection (`?from=start`), read where those round trips end (routes/auth.js,
+// routes/jira.js), which then send the admin back to /t/<that id>/start instead of Settings. Only the id is kept;
+// the address it leads to is fixed, so it can never send anyone elsewhere.
+const WIZARD_COOKIE = 'wizard_return';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // The pages (dashboard, settings, start, invitation) load scripts only from this server, and none inline: an
 // escaping slip in the markup can then not run script. Inline style attributes stay allowed (bar widths and the
@@ -290,7 +295,7 @@ function buildApp({ pool, auth, githubApp = null, atlassian = null, fetch: fetch
             ? createSuiteApps({ suite, fetch: fetchFn, log: (msg, { level = 'info', ...fields } = {}) => app.log[level](fields, msg) })
             : null,
         safeEqual, splitCookie,
-        cookies: { SESSION_COOKIE, LINK_COOKIE },
+        cookies: { SESSION_COOKIE, LINK_COOKIE, WIZARD_COOKIE },
         UUID_PATTERN, UUID_PARAM, TOKEN_PARAM, GITHUB_ID_PARAM,
         STATE_TTL_SECONDS, POST_LOGIN_REDIRECT, RETURN_TO_PATTERN,
         DASHBOARD_HEADERS, dashboardDir, UI_DIR, mockDashboard, ingestRateLimit,

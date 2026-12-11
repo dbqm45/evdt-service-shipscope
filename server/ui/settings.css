@@ -140,3 +140,49 @@
 .settings-repo-flags { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line, rgba(127, 127, 127, 0.25)); }
 .settings-catalog-services p { margin: 0 0 4px; }
 .settings-catalog-services ul { margin: 4px 0 0 18px; padding: 0; font-size: 13px; }
+
+/* The first-run wizard (S3b, start.html + start.js, the suite's canvas "SoftOnboarding"): centred, no menu, the step's
+   chip, title and lead, then the source cards (step 2) or one card per source (steps 3 and 4). Tokens only. */
+.wizard-bar { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-4) var(--space-6); font-weight: 600; }
+.wizard { max-width: 920px; margin: 0 auto; padding: var(--space-6) var(--space-6) var(--space-12); box-sizing: border-box; }
+.wizard-head { text-align: center; margin: var(--space-4) 0 var(--space-8); }
+.wizard-step { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; background: var(--neutral-bg); color: var(--ink-2); font-size: var(--text-meta-size); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.wizard-title { margin: var(--space-4) 0 var(--space-2); }
+.wizard-lead { margin: 0 auto; }
+.wizard-sources { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-4); }
+.wizard-source { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-4); background: var(--card); border: 1px solid var(--line-soft); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); cursor: pointer; }
+.wizard-source--on { border-color: var(--violet); }
+.wizard-source--off { cursor: default; opacity: .65; }
+.wizard-source__icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--card); color: var(--ink-2); }
+.wizard-source__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.wizard-source__title { font-weight: 600; }
+.wizard-source__note { color: var(--muted); font-size: var(--text-meta-size); }
+.wizard-source__check { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--violet); }
+.wizard-rule { display: flex; align-items: center; gap: var(--space-4); max-width: 560px; margin: var(--space-8) auto var(--space-4); color: var(--muted); font-size: var(--text-meta-size); }
+.wizard-rule::before, .wizard-rule::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.wizard-narrow { max-width: 560px; margin: 0 auto; }
+.wizard-input { width: 100%; }
+.wizard-foot { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-6); }
+.wizard-foot > .dis-btn:first-child:not(:last-child) { margin-right: auto; }
+.wizard-count { color: var(--muted); font-size: var(--text-meta-size); margin-right: var(--space-2); }
+.wizard-error { color: var(--problem); margin: var(--space-3) 0 0; font-size: var(--text-meta-size); overflow-wrap: anywhere; }
+.wizard-stack { display: flex; flex-direction: column; gap: var(--space-4); max-width: 720px; margin: 0 auto; }
+.wizard-card { box-shadow: var(--shadow-card); }
+.wizard-card__head { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
+.wizard-card__title { flex: 1; margin: 0; font-size: var(--text-card-title-size); font-weight: var(--text-card-title-weight); }
+.wizard-card__actions { margin-top: var(--space-3); }
+.wizard-install { margin-top: var(--space-3); }
+.wizard-install__name { margin: 0 0 var(--space-2); font-weight: 600; }
+.wizard-repos { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line-soft); border-radius: var(--radius-md); max-height: 320px; overflow: auto; }
+.wizard-repo { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--line-soft); }
+.wizard-repo:last-child { border-bottom: 0; }
+.wizard-repo__name { min-width: 0; overflow-wrap: anywhere; }
+.wizard-more { margin: var(--space-3) 0 0; font-size: var(--text-meta-size); }
+.wizard-inline { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); margin-top: var(--space-3); }
+.wizard-inline .dis-field { margin: 0; flex: 1 1 200px; }
+.wizard-secret { margin-top: var(--space-3); padding: var(--space-3); border-radius: var(--radius-md); background: var(--violet-soft); }
+.wizard-secret .dis-label { display: block; margin-bottom: var(--space-2); }
+.wizard-secret .dis-hint { margin: var(--space-2) 0 0; }
+.wizard-summary { list-style: none; margin: 0; padding: 0; }
+.wizard-summary li { display: flex; align-items: center; justify-content: space-between; padding: var(--space-2) 0; border-bottom: 1px solid var(--line-soft); }
+.wizard-summary li:last-child { border-bottom: 0; }

@@ -10,6 +10,8 @@ const {
     listConnections, trackedRepoIdsForAdmin, trackRepo, untrackRepo, resyncRepo, updateRepoSettings, setRepoFlagStance, setRepoServiceRole, setRepoEnvironments, unlinkInstallation,
 } = require('../lib/github-connections');
 
+const { wizardReturn } = require('../lib/wizard-return');
+
 const INSTALL_COOKIE = 'gh_install';
 
 // GitHub's Setup URL redirect carries `state` only when the installation started from ShipScope. Without it there is
@@ -46,19 +48,22 @@ function registerGitHubRoutes(app, ctx) {
     } = ctx;
     const tenantParams = { type: 'object', required: ['tenantId'], properties: { tenantId: UUID_PARAM } };
     const installCookie = { ...baseCookie, path: '/github', maxAge: STATE_TTL_SECONDS };
+    const { WIZARD_QUERY, rememberWizard } = wizardReturn(ctx);
 
     app.get('/tenants/:tenantId/github', {
         preHandler: requireUser,
         schema: { params: tenantParams },
     }, async (request) => listConnections(pool, { tenantId: request.params.tenantId, actorUserId: request.user.id }));
 
-    // Step 1: an admin starts the installation on GitHub.
+    // Step 1: an admin starts the installation on GitHub. From the first-run wizard (`?from=start`) the round trip
+    // ends back in it (WIZARD_COOKIE, routes/auth.js).
     app.get('/tenants/:tenantId/github/install', {
         preHandler: requireUser,
-        schema: { params: tenantParams },
+        schema: { params: tenantParams, querystring: WIZARD_QUERY },
     }, async (request, reply) => {
         await assertAdminOf(request.params.tenantId, request.user.id);
         const state = crypto.randomBytes(16).toString('base64url');
+        rememberWizard(reply, request);
         reply.setCookie(INSTALL_COOKIE, `${state}.${request.params.tenantId}`, installCookie);
         return reply.redirect(`https://github.com/apps/${githubApp.slug}/installations/new?state=${state}`);
     });

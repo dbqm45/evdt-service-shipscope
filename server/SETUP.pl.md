@@ -102,7 +102,9 @@ serwisów (`render.yaml` ustawia `DATABASE_URL` sam; sekrety mają `sync: false`
 Wszystko poniżej da się zrobić na stronie ustawień `/t/<id>/settings` (link „Settings” w nagłówku dashboardu);
 w nawiasach są odpowiadające jej wywołania API, gdyby ktoś wolał skrypt.
 
-1. Zaloguj się przez GitHuba — bez tenanta trafisz na `/start`, gdzie go tworzysz (`POST /tenants`).
+1. Zaloguj się — bez tenanta trafisz na `/start`, kreator pierwszego uruchomienia: wybierasz źródła i nazwę, a
+   „Continue” tworzy tenanta (`POST /tenants`). Jego kolejne kroki (`/t/<id>/start`) prowadzą przez punkty 2, 4 i
+   zaproszenie zespołu; czego nie zrobisz tam, zrobisz w ustawieniach, jak niżej.
 2. Jako admin tenanta zainstaluj GitHub App na repozytoriach z deploymentami (sekcja GitHub → „Install the GitHub
    App”, `/tenants/<id>/github/install`) i wybierz śledzone repozytoria („Repositories” → „Track”).
 3. Opcjonalnie, per repozytorium: plik wersji i ścieżki ignorowane przy rozjeździe
