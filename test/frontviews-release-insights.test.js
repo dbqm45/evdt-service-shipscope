@@ -411,7 +411,7 @@ test('renderSprintStatusChart: empty state and bars with escaped labels', () => 
 
     assert.ok(out.includes('chart-legend'));
     assert.ok(out.includes('seg-released') && out.includes('seg-none'));
-    assert.ok(out.includes('width:50.0%'));
+    assert.ok(out.includes('data-w="50.0"'));
     assert.ok(out.includes('PI-27.3.2'));
     assert.ok(!/>\s*,\s*</.test(out));
 });
@@ -447,7 +447,7 @@ test('renderPriorityStatusChart: empty state and rows', () => {
     assert.ok(!out.includes(EVIL));
     assert.ok(out.includes('&lt;img'));
     assert.ok(out.includes('seg-none'));
-    assert.ok(out.includes('width:100.0%'));
+    assert.ok(out.includes('data-w="100.0"'));
 });
 
 test('staleFlagDaysBreakdown lists only prod-ON flags, longest first, with the stale threshold', () => {
@@ -485,8 +485,8 @@ test('renderStaleFlagsChart: empty state, bar widths and stale colouring', () =>
 
     assert.ok(!out.includes(EVIL));
     assert.ok(out.includes('seg-stale') && out.includes('seg-deployed'));
-    assert.ok(out.includes('width:100.0%'));
-    assert.ok(out.includes('width:2.0%'));
+    assert.ok(out.includes('data-w="100.0"'));
+    assert.ok(out.includes('data-w="2.0"'));
     assert.ok(out.includes('100d'));
     assert.ok(out.includes('title="100 day(s) ON in prod"'));
 });
@@ -627,8 +627,8 @@ test('renderLeadTimeChart: empty state and bars', () => {
 
     assert.ok(out.includes('10d'));
     assert.ok(out.includes('0d'));
-    assert.ok(out.includes('width:100.0%'));
-    assert.ok(out.includes('width:2.0%'));
+    assert.ok(out.includes('data-w="100.0"'));
+    assert.ok(out.includes('data-w="2.0"'));
     assert.ok(out.includes('Median 10d over 1 issue(s)'));
 });
 
@@ -672,9 +672,9 @@ test('renderRollbackDriftChart: empty states and columns', () => {
 
     assert.equal(out.split('class="col-chart-col"').length - 1, 2);
     assert.ok(out.includes('Rollbacks: 1') && out.includes('Drift: 3'));
-    assert.ok(out.includes("height:33.33"));
-    assert.ok(out.includes('height:0px'));
-    assert.ok(out.includes('height:100px'));
+    assert.ok(out.includes('data-h="33.33'));
+    assert.ok(out.includes('data-h="0"'));
+    assert.ok(out.includes('data-h="100"'));
 });
 
 test('renderInsights renders all five charts without stray commas', () => {

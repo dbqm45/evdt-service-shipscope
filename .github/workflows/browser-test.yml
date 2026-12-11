@@ -1,14 +1,21 @@
 name: Browser tests
 
-# The dashboard's layout in a real browser (browser-test/: Playwright, Chromium), on PRs that touch what it renders:
-# the matrix rows aligned across the environment cards, the flags lists scrolled together, and every tab without a
-# script error or a horizontal scrollbar. The root tests' stub DOM cannot measure any of it. The page is
-# docs/index.html over file:// with the built-in sample data, so no server and no database.
+# The dashboard and the server's pages in a real browser (browser-test/: Playwright, Chromium), on PRs that touch what
+# they render: the matrix rows aligned across the environment cards, the flags lists scrolled together, every tab
+# without a script error or a horizontal scrollbar (layout.test.js), and accessibility (axe-core, WCAG A and AA) under
+# the server's Content-Security-Policy on every view and on the sign-in, invitation and status pages
+# (accessibility.test.js). The root tests' stub DOM cannot check any of it. The dashboard shows its built-in sample
+# data and the server's pages come from its own renderers, so no server and no database.
 on:
   pull_request:
     paths:
       - 'docs/**'
       - 'browser-test/**'
+      - 'server/ui/**'
+      - 'server/lib/auth-pages.js'
+      - 'server/lib/status-page.js'
+      - 'server/lib/dashboard-assets.js'
+      - 'server/lib/content-security-policy.js'
       - '.github/workflows/browser-test.yml'
 
 permissions:

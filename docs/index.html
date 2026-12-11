@@ -101,7 +101,7 @@
                 <input type="date" id="filterTo" />
             </div>
             <button class="pv-clear" id="btnClearFilters">Clear</button>
-            <span class="pv-count" id="issueCount" style="margin-left:auto;"></span>
+            <span class="pv-count" id="issueCount"></span>
         </div>
 
         <div class="table-legend" title="Status shows whether the feature is actually visible to users — not just whether the code was deployed">
@@ -113,7 +113,7 @@
         </div>
 
         <div class="wi-table">
-            <div class="wi-body" id="productPanelBody" style="max-height:calc(100vh - 230px);">
+            <div class="wi-body wi-body--page" id="productPanelBody" tabindex="0" role="region" aria-label="Work items">
                 <div class="wi-row wi-head">
                     <div>Work item</div>
                     <div><svg class="th-icon" viewBox="0 0 18 16" width="12" height="11" aria-hidden="true"><rect x="0" y="8" width="4" height="8" rx="2" class="bar-on"/><rect x="7" y="4" width="4" height="12" rx="2" class="bar-off"/><rect x="14" y="0" width="4" height="16" rx="2" class="bar-off"/></svg>TEST</div>
@@ -201,7 +201,7 @@
     </div>
 
     <div class="view" id="view-insights">
-        <div class="insights-cols" style="margin-bottom:16px;">
+        <div class="insights-cols insights-block">
             <div class="panel">
                 <div class="panel-head"><h2>Release status per sprint (PROD)</h2></div>
                 <div class="panel-body" id="chartSprint"></div>
@@ -211,19 +211,19 @@
                 <div class="panel-body" id="chartLeadTime"></div>
             </div>
         </div>
-        <div class="panel" style="margin-bottom:16px;">
+        <div class="panel insights-block">
             <div class="panel-head"><h2>Lead time: intent → PROD</h2></div>
             <div class="panel-body" id="chartIntentLeadTime"></div>
         </div>
-        <div class="panel" style="margin-bottom:16px;">
+        <div class="panel insights-block">
             <div class="panel-head"><h2>Lead time: report → PROD</h2></div>
             <div class="panel-body" id="chartReportLeadTime"></div>
         </div>
-        <div class="panel" style="margin-bottom:16px;">
+        <div class="panel insights-block">
             <div class="panel-head"><h2>Release status per priority (PROD)</h2></div>
             <div class="panel-body" id="chartPriority"></div>
         </div>
-        <div class="panel" style="margin-bottom:16px;">
+        <div class="panel insights-block">
             <div class="panel-head"><h2>Stale flags — days ON in PROD</h2></div>
             <div class="panel-body" id="chartStaleFlags"></div>
         </div>
