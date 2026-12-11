@@ -25,7 +25,8 @@ test('the image holds every path render.yaml deploys, and runs as an unprivilege
     const copied = [...dockerfile.matchAll(/^COPY (.+) \S+$/gm)].flatMap((m) => m[1].split(/\s+/));
     const renderPaths = [...blueprint.matchAll(/^ {8}- (\S+)$/gm)].map((m) => m[1]);
     for (const p of new Set(renderPaths)) {
-        const wanted = p === 'server/**' ? 'server' : p;
+        // A whole directory (`server/**`, `docs/design/**`) is copied as the directory.
+        const wanted = p.replace(/\/\*\*$/, '');
         // docs/app-*.js (the worker's filter) is inside docs/*.js.
         const covered = copied.includes(wanted) || copied.includes(wanted.replace(/\/[^/]*\*([^/]*)$/, '/*$1'));
         assert.ok(covered, `the Dockerfile copies ${wanted} (render.yaml deploys it)`);

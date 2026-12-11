@@ -31,6 +31,10 @@ async function loadApiData(tenantId){
     if (settingsLink) {
         settingsLink.hidden = false;
     }
+    // The suite's app switcher (app-switcher.js): asked for beside the data, never awaited; without a list nothing shows.
+    if (typeof initSuiteSwitcher === 'function') {
+        initSuiteSwitcher({ tenantId, slot: document.getElementById('suiteApps') });
+    }
     let res = null;
 
     try {

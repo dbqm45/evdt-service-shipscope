@@ -1,4 +1,5 @@
-const { loadDashboardAssets, loadUiAssets, ASSET_PATTERN } = require('../lib/dashboard-assets');
+const { loadDashboardAssets, loadUiAssets, loadSuiteMenuAssets, ASSET_PATTERN } = require('../lib/dashboard-assets');
+const { getSettings } = require('../lib/deployments');
 const { buildDashboardData } = require('../lib/dashboard-data');
 const { listPiIssues } = require('../lib/jira-sync');
 const { listChangeIssues, CHANGES_KEY } = require('../lib/work-items');
@@ -22,10 +23,13 @@ const { requestSync } = require('../lib/webhooks');
  * @param {import('fastify').FastifyInstance} app
  * @param {object} ctx see web.js's buildApp() for the full shape
  */
+// This application's client id in the suite's identity service: its tile is the current one in the app switcher.
+const SUITE_APP_ID = 'di-release';
+
 function registerDashboardRoutes(app, ctx) {
     const {
         pool, githubApp, atlassian, requireUser, requireUserOrSignIn, signInUrl, dashboardDir, UI_DIR, DASHBOARD_HEADERS,
-        UUID_PARAM, ui, cookies: { SESSION_COOKIE }, mockDashboard, encryptionKey,
+        UUID_PARAM, ui, cookies: { SESSION_COOKIE }, mockDashboard, encryptionKey, suiteApps,
     } = ctx;
     // `npm run dev:mock` (lib/mock-dashboard.js): members get the sample dataset instead of their tenant's data.
     const assertMember = (tenantId, userId) => withScope(pool, { tenantId }, async (client) => {
@@ -50,6 +54,9 @@ function registerDashboardRoutes(app, ctx) {
 
     // The server's own pages: settings per tenant, and creating a first workspace.
     const uiAssets = loadUiAssets(UI_DIR, assets);
+    // The app switcher's stylesheet and the suite's marks (lib/dashboard-assets.js loadSuiteMenuAssets()).
+    const suiteMenu = loadSuiteMenuAssets(dashboardDir);
+    for (const [name, asset] of suiteMenu.assets) uiAssets.set(name, asset);
     const sendUi = (reply, name) => {
         const page = uiAssets.get(name);
         if (!page) return reply.code(503).send({ error: 'Settings files are not deployed' });
@@ -71,6 +78,26 @@ function registerDashboardRoutes(app, ctx) {
         if (!asset) return reply.code(404).send({ error: 'Not found' });
         return reply.headers({ ...DASHBOARD_HEADERS, 'content-type': asset.type }).send(asset.body);
     });
+    // The app switcher (contract 0.38.0, docs/app-switcher.js): the applications of the workspace's linked suite
+    // organization for a person signed in through the suite, from the identity service (lib/suite-apps.js). Anything
+    // else (no suite, a GitHub session, an unlinked workspace, the identity service unavailable) is `{ apps: null }`,
+    // and the page shows no menu. A member route: the workspace's organization is not shown to anyone else.
+    app.get('/api/tenants/:tenantId/suite-apps', {
+        preHandler: requireUser,
+        schema: { params: tenantParams },
+    }, async (request, reply) => {
+        reply.header('cache-control', 'no-store');
+        const { suiteOrganization } = await getSettings(pool, { tenantId: request.params.tenantId, actorUserId: request.user.id });
+        if (!suiteApps || !suiteOrganization || !request.user.suiteSub) return { apps: null };
+        const list = await suiteApps.forPerson({ organization: suiteOrganization, sub: request.user.suiteSub });
+        if (!list) return { apps: null };
+        return {
+            organization: list.organization,
+            current: (ctx.suite && ctx.suite.clientId) || SUITE_APP_ID,
+            apps: list.applications.map((a) => ({ ...a, mark: suiteMenu.marks.has(a.app) ? `/ui/mark-${a.app}.svg` : null })),
+        };
+    });
+
     // Which optional parts this server has, so the settings page doesn't offer what isn't there.
     app.get('/api/features', async () => ({
         githubApp: Boolean(githubApp), jira: Boolean(atlassian),

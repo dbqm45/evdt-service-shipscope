@@ -23,6 +23,8 @@ services:
         - docs/*.css
         - docs/*.js
         - docs/*.svg
+        # The suite's look (the app switcher's stylesheet and marks, server/lib/dashboard-assets.js).
+        - docs/design/**
     envVars:
       - key: NODE_VERSION
         value: "22"

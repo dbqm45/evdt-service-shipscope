@@ -1,5 +1,5 @@
 // A JSON Schema check for the pinned copies of the suite contract's schemas (dbqm45/di-contract, formerly in pdi) (schemas/release-plan.v0.34.0.schema.json, and
-// the envelope and payload definitions of schemas/event.v0.34.0.schema.json, lib/release-events-model.js checkEvent(), and schemas/connections-summary.v0.34.0.schema.json, test/suite-connections.test.js, and schemas/service-catalog.v0.34.0.schema.json, lib/service-catalog-model.js),
+// the envelope and payload definitions of schemas/event.v0.34.0.schema.json, lib/release-events-model.js checkEvent(), and schemas/connections-summary.v0.34.0.schema.json, test/suite-connections.test.js, and schemas/service-catalog.v0.34.0.schema.json, lib/service-catalog-model.js, and schemas/applications.v0.38.0.schema.json, lib/suite-apps.js),
 // without a new dependency: exactly the keywords those copies use, enforced. KNOWN_KEYWORDS is the list;
 // test/release-plans.test.js, test/suite-connections.test.js and test/service-catalog.test.js walk the pinned schemas and fail on any keyword not in it, so a newer schema copied in
 // with a keyword this does not enforce stops the tests instead of letting a bad file through.
@@ -9,7 +9,7 @@
 const KNOWN_KEYWORDS = ['$schema', '$id', 'title', 'description', 'default', 'format', '$defs', '$ref', 'type', 'required', 'properties', 'additionalProperties', 'items', 'minItems', 'maxItems', 'uniqueItems', 'minLength', 'maxLength', 'minimum', 'maximum', 'pattern', 'enum'];
 
 const typeOf = (v) => (Array.isArray(v) ? 'array' : v === null ? 'null' : Number.isInteger(v) ? 'integer' : typeof v);
-const TYPE_WORDS = { object: 'an object', array: 'a list', string: 'text', integer: 'a whole number', number: 'a number', boolean: 'true or false' };
+const TYPE_WORDS = { object: 'an object', array: 'a list', string: 'text', integer: 'a whole number', number: 'a number', boolean: 'true or false', null: 'empty' };
 
 /**
  * Every place `value` breaks `schema`, as "path: why" lines (`releases[0].id: does not match ^R[0-9]+$`); empty when
@@ -33,10 +33,12 @@ function validate(schema, value) {
             return;
         }
         if (s.type) {
+            // One type, or a list of them (`["string", "null"]`, applications.v0.38.0): any of them will do.
             const actual = typeOf(v);
-            const ok = s.type === actual || (s.type === 'number' && actual === 'integer');
+            const types = Array.isArray(s.type) ? s.type : [s.type];
+            const ok = types.some((t) => t === actual || (t === 'number' && actual === 'integer'));
             if (!ok) {
-                errors.push(`${where}: is not ${TYPE_WORDS[s.type] || s.type}`);
+                errors.push(`${where}: is not ${types.map((t) => TYPE_WORDS[t] || t).join(' or ')}`);
                 return;
             }
         }

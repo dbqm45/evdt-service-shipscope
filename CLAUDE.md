@@ -71,7 +71,11 @@ localhost.
   for localhost, no login) and `SHIPSCOPE_TOKEN` (`shps_…`); arguments checked before any request, refusals as
   `isError` without the token, 30 s and 2 MB per answer. Tested in `test/mcp-adapter.test.js`.
 - `scripts/` holds only tooling: the release scripts (`release.js`, `release-notes.js`, `check-commit-message.js`,
-  `lib/conventional.js`, `lib/json-file.js`) and the module-boundary check.
+  `lib/conventional.js`, `lib/json-file.js`), the module-boundary check and `sync-design.js` (below).
+- `docs/design/` is a pinned copy of the suite's look (dbqm45/di-contract `design/`: tokens, `dis-*` components, the
+  applications' marks, the grid icon), never edited here: `scripts/design-pin.json` names the commit,
+  `node scripts/sync-design.js sync|check [--source DIR]` copies or compares it (`test/sync-design.test.js`; the Tests
+  workflow runs `check`). Today only the app switcher uses it (below).
 - `server/` is a separate dependency boundary: its own `package.json`, `node_modules/` (gitignored) and `test/`.
   Root `npm test` never runs `server/test/`. Run `npm install && npm test` inside `server/` (real-Postgres tests need
   `TEST_DATABASE_URL`, see `server/README.md`).
@@ -195,6 +199,17 @@ flag in `NODE_OPTIONS` or argv replaces it) and log one warning naming the flag 
   memberships stay, and `/me` lists the workspace with `suiteOnly: true` (`server/test/suite-only.test.js`). Browsers without a session go to `signInUrl()`
   (`/auth/github/login`, or `/auth/login`, a page offering both, when the suite is set up); the dashboard and settings
   send them to `/auth/login` (`server/test/suite-login.test.js`).
+  The suite's app switcher (contract 0.38.0, the menu DI Decision has): `lib/suite-apps.js` `createSuiteApps()` asks the
+  identity service (the issuer's origin + `/api/suite/applications`, a client_credentials token of the `SUITE_CLIENT_ID`
+  service account, which needs the role `di-identity:applications-reader`) for a person's applications in an
+  organization, checks the answer against the pinned `schemas/applications.v0.38.0.schema.json` (`json-schema-lite`
+  takes a list of types for it), keeps it 5 minutes (a failure 1 minute, logged without a token or value) and never
+  throws. `GET /api/tenants/:tenantId/suite-apps` (member) gives the workspace's linked organization's list for a person
+  signed in through the suite (`getSessionUser()` returns `suiteSub`), each with `mark` (`/ui/mark-<id>.svg` from
+  `docs/design/marks/`), else `{ apps: null }`. `docs/app-switcher.js` (dashboard and settings, `/ui/app-switcher.js`)
+  shows it in `#suiteApps` only in API mode, and only then links `/ui/suite-menu.css` (`loadSuiteMenuAssets()`: the
+  copy's tokens scoped to `.dis-switcher`, since `--muted`/`--ok`/`--font-mono` are also ShipScope's, then its
+  components) (`server/test/suite-apps.test.js`, `test/app-switcher.test.js`).
 - **Tenants and members (FR-002/003)** — `lib/tenants.js`; invitation links (`lib/invitations.js`: one-time hashed
   tokens, single-use claim by conditional `UPDATE`, last-admin guard). `GET /invitations/:token` answers HTML (a
   page with a Join button, `ui/invite.html`) to browsers and JSON to other clients.
@@ -591,7 +606,7 @@ The `FALLBACK` sample data has the same shape.
 ## Frontend (`docs/`)
 
 **Files.** Classic `<script>` tags (not ES modules — those do not load over `file://`, which `FALLBACK` needs),
-loaded by `docs/index.html` in this order: `app-html`, `app-icons`, `app-core`, `app-components`, `app-data`, `app-model`,
+loaded by `docs/index.html` in this order: `app-html`, `app-icons`, `app-switcher` (the suite's app switcher, also on the settings page), `app-core`, `app-components`, `app-data`, `app-model`,
 `app-fallback` (the `FALLBACK` sample data, `buildFallbackData()`), `app-product`, `app-technical`, `app-technical-matrix`, `app-technical-timeline`, `app-technical-flags`,
 `app-release-notes`, `app-release-plan`, `app-insights`, `app-main` (last; it calls `init()`). They share one global scope. Function
 declarations hoist only within one file, so code that *runs* at load time may use only the same or earlier files —
