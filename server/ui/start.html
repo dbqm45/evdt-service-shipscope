@@ -3,36 +3,20 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>ShipScope — Get started</title>
+    <title>DI Release — Get started</title>
     <link rel="icon" type="image/svg+xml" href="/ui/favicon.svg">
     <link rel="stylesheet" href="/ui/style.css">
     <link rel="stylesheet" href="/ui/settings.css">
 </head>
-<body>
-<div class="wrap settings">
-    <header>
-        <div class="brand">
-            <div class="mark">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg>
-            </div>
-            <div class="brand-text"><span class="brand-name">ShipScope</span><span class="brand-sep">/</span><span class="brand-page">Get started</span></div>
-        </div>
-    </header>
-    <main>
-        <section class="panel settings-section">
-            <div class="panel-head"><h2>Create a workspace</h2></div>
-            <div class="settings-body">
-                <p class="settings-hint">A workspace holds your team's repositories, Jira boards and feature flags. You will be its admin and can invite others.
-                    Joining an existing workspace? Open the invitation link you were sent instead.</p>
-                <form id="createTenant" class="settings-form">
-                    <label>Name <input name="name" required maxlength="200" autocomplete="organization"></label>
-                    <button type="submit" class="btn btn-primary">Create</button>
-                </form>
-                <p class="settings-error" id="startError" hidden></p>
-            </div>
-        </section>
-    </main>
-</div>
+<body class="dis-app">
+<!-- The first-run wizard (S3b, the suite's canvas "SoftOnboarding"): /start is step 2, /t/<tenantId>/start steps 3
+     and 4; start.js renders each step into #wizard. No menu: before step 3 there is no workspace to show. -->
+<header class="wizard-bar">
+    <span class="dis-mark-tile dis-mark-tile--sm" aria-hidden="true"><img src="/ui/design/marks/di-release.svg" alt=""></span>
+    <span class="wizard-bar__name">DI Release</span>
+</header>
+<main class="wizard" id="wizard" aria-live="polite"><p class="dis-hint">Loading…</p></main>
+<script src="/ui/app-html.js"></script>
 <script src="/ui/start.js"></script>
 </body>
 </html>

@@ -64,6 +64,18 @@ function registerDashboardRoutes(app, ctx) {
     };
     if (uiAssets.has('invite.html')) ui.sendUiPage = sendUi;
     app.get('/start', { preHandler: requireUserOrSignIn }, async (request, reply) => sendUi(reply, 'start.html'));
+    // Steps 3 and 4 of the first-run wizard (S3b, ui/start.js) for the workspace's admins; a member who opens it goes
+    // to the dashboard, someone else gets the same 404 as for Settings.
+    app.get('/t/:tenantId/start', {
+        preHandler: requireUserOrSignIn,
+        schema: { params: tenantParams },
+    }, async (request, reply) => {
+        const { tenantId } = request.params;
+        const role = await withScope(pool, { tenantId }, (client) => roleOf(client, { tenantId, userId: request.user.id }));
+        if (!role) throw new TenantNotFoundError('Tenant not found');
+        if (role !== 'admin') return reply.redirect(`/t/${tenantId}/`);
+        return sendUi(reply, 'start.html');
+    });
     app.get('/t/:tenantId/settings', {
         preHandler: requireUserOrSignIn,
         schema: { params: tenantParams },

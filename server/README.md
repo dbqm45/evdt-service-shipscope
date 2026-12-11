@@ -117,7 +117,7 @@ GitHub App routes (only when the `GITHUB_APP_*` variables are set):
 | Route | Auth | What it does |
 |---|---|---|
 | `GET /tenants/:tenantId/github` | session + member | `{ installations: [{ installationId, accountLogin, accountType }], repos: [{ repoId, fullName, installationId }] }`. |
-| `GET /tenants/:tenantId/github/install` | session + admin | Redirects to GitHub to install the App (state cookie). |
+| `GET /tenants/:tenantId/github/install` | session + admin | Redirects to GitHub to install the App (state cookie). With `?from=start` (the only value) the round trip ends in the wizard (`/t/:tenantId/start`) instead of Settings → GitHub. |
 | `GET /github/setup` | session | The App's Setup URL. Checks the state, then signs the user in again so the callback can verify the installation (below) and link it; ends on the settings page (`/t/:tenantId/settings#github`). `setup_action=request` (an org owner must approve) returns 202. Without `state` (the App was installed or changed on GitHub itself) it links nothing and answers a page that says to start from Settings → GitHub → Install. |
 | `GET /tenants/:tenantId/github/installations/:installationId/repositories` | session + admin | The installation's repos from GitHub, each with `tracked`. |
 | `PUT /tenants/:tenantId/github/repos/:repoId` | session + admin | Body `{ "installationId": 123 }`. Tracks the repo if GitHub lists it for that installation. Idempotent. |
@@ -138,7 +138,8 @@ Dashboard:
 | Route | Auth | What it does |
 |---|---|---|
 | `GET /` | — | Signed out: to sign-in. Signed in: to the first tenant's dashboard, or `/start` without a tenant. |
-| `GET /start` | session (else sign-in and back) | Get started: create a first workspace (the page posts to `POST /tenants`, then opens its settings). |
+| `GET /start` | session (else sign-in and back) | The first-run wizard's step 2 (`ui/start.html` + `ui/start.js`): the sources to read and the workspace's name; Continue posts to `POST /tenants`, then opens `/t/<tenantId>/start`. |
+| `GET /t/:tenantId/start` | session + admin (else sign-in and back; a member is sent to `/t/:tenantId/`, others get 404) | The wizard's steps 3 and 4: connect GitHub (install, track repositories), Jira and a flag source, then invite the team. It calls only the JSON routes below. |
 | `GET /t/:tenantId/settings` | session + member (else sign-in and back) | The settings page (`ui/settings.html` + `ui/settings.js`): workspace (retention, members, invitations), GitHub (installations, tracked repos and their version file / drift-ignore paths), Jira (connect, site, boards and each board's rhythm, sync now) and feature-flag sources (tokens shown once). It only calls the JSON routes below, which check roles; members see it read-only. For admins it opens with a **Getting started** checklist read off those same answers (no request of its own): install the App, track repos, first deployments (required; when a repo synced but has none, it says how GitHub Deployments come about), then Jira, boards, flags and the team (optional); each step done / waiting / problem / to do, hideable per browser once GitHub is done, back via `#getting-started`. `GET /tenants/:tenantId/github` gives each repo's `deployments` count for it. A dashboard with no data at all shows a banner linking there (`#setupBanner`, API mode only). Linked from the dashboard header (`#settingsLink`, shown only when served by this server). |
 | `GET /ui/:asset` | — | The settings pages' scripts and styles (`ui/*.js`, `ui/settings.css`) and the dashboard files they reuse (`style.css`, `favicon.svg`, `app-html.js`); an allowlist, like `/t/:tenantId/:asset`. |
 | `GET /api/features` | — | `{ githubApp, jira, githubWebhooks, jiraWebhooks }`: which optional parts this server has configured, so the settings page doesn't offer the others. |
@@ -167,7 +168,7 @@ Jira (only when the `ATLASSIAN_*` variables and `TOKEN_ENCRYPTION_KEY` are set):
 
 | Route | Auth | What it does |
 |---|---|---|
-| `GET /tenants/:tenantId/jira/connect` | session + admin | Redirects to Atlassian's consent screen (state cookie naming the tenant). |
+| `GET /tenants/:tenantId/jira/connect` | session + admin | Redirects to Atlassian's consent screen (state cookie naming the tenant). With `?from=start` it ends in the wizard instead of Settings → Jira. |
 | `GET /auth/atlassian/callback` | session + admin | The app's callback URL. Checks the state, exchanges the code, keeps the Jira sites the grant can read; ends on the settings page (`/t/:tenantId/settings#jira`). 400 for a bad state, declined consent or no Jira site; 502 when Atlassian rejects the code or grants no offline access. |
 | `GET /tenants/:tenantId/jira` | session + member | `{ connected: false }` or `{ connected: true, site: { cloudId, url, name } \| null, sites?, connectedAt, lastError }` (`sites` only while none is chosen). Never a token. |
 | `PUT /tenants/:tenantId/jira/site` | session + admin | Body `{ "cloudId": "..." }`, one of the sites the grant covers. Choosing another site drops the chosen boards and synced issues (board ids belong to one site). |
@@ -545,7 +546,7 @@ in [SETUP.pl.md](SETUP.pl.md))
 and put `ATLASSIAN_CLIENT_ID` and `ATLASSIAN_CLIENT_SECRET` into `server/.env` (`TOKEN_ENCRYPTION_KEY` is already
 there, see above), then restart `npm run dev`.
 
-After signing in you land on `/start` (create a workspace) until you have one, and on its dashboard
+After signing in you land on `/start` (the first-run wizard, which creates a workspace) until you have one, and on its dashboard
 (`/t/<tenantId>/`) afterwards; configuration is on `/t/<tenantId>/settings`. A manual test checklist for everything
 that needs real GitHub, Atlassian and Render accounts is in [TESTY-RECZNE.pl.md](TESTY-RECZNE.pl.md) (Polish).
 

@@ -3,6 +3,7 @@ const {
     buildAuthorizeUrl: buildAtlassianAuthorizeUrl, exchangeCode: exchangeAtlassianCode, fetchJiraSites,
 } = require('../lib/atlassian');
 const { saveConnection, getConnection, selectSite, disconnect, listProjects } = require('../lib/jira-connections');
+const { wizardReturn } = require('../lib/wizard-return');
 const {
     listBoards, setBoards, configureBoard, syncTenant: syncJiraTenant, removeJiraWebhooks, listFlagFields, setFlagLink, setReleaseLink,
 } = require('../lib/jira-sync');
@@ -25,12 +26,16 @@ function registerJiraRoutes(app, ctx) {
     const jiraCookie = { ...baseCookie, path: '/auth/atlassian', maxAge: STATE_TTL_SECONDS };
     const jiraRedirectUri = `${auth.publicBaseUrl}/auth/atlassian/callback`;
 
+    const { WIZARD_QUERY, rememberWizard, wizardDestination } = wizardReturn(ctx);
+
+    // From the first-run wizard (`?from=start`) the connection ends back in it (WIZARD_COOKIE).
     app.get('/tenants/:tenantId/jira/connect', {
         preHandler: requireUser,
-        schema: { params: tenantParams },
+        schema: { params: tenantParams, querystring: WIZARD_QUERY },
     }, async (request, reply) => {
         await assertAdminOf(request.params.tenantId, request.user.id);
         const state = crypto.randomBytes(16).toString('base64url');
+        rememberWizard(reply, request);
         reply.setCookie(JIRA_CONNECT_COOKIE, `${state}.${request.params.tenantId}`, jiraCookie);
         return reply.redirect(buildAtlassianAuthorizeUrl({ clientId: atlassian.clientId, redirectUri: jiraRedirectUri, state }));
     });
@@ -71,7 +76,7 @@ function registerJiraRoutes(app, ctx) {
         await saveConnection(pool, {
             tenantId, actorUserId: request.user.id, refreshToken: tokens.refreshToken, scopes: tokens.scopes, sites, encryptionKey: atlassian.encryptionKey, sealingKeys: atlassian.sealingKeys || null,
         });
-        return reply.redirect(`/t/${tenantId}/settings#jira`);
+        return reply.redirect(wizardDestination(request, reply, tenantId) || `/t/${tenantId}/settings#jira`);
     });
 
     app.get('/tenants/:tenantId/jira', {

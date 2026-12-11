@@ -1032,7 +1032,9 @@ test('get started: someone without a workspace lands on /start and creates one; 
     assert.strictEqual((await app.inject({ method: 'GET', url: '/', cookies: { sid: mallory } })).headers.location, '/start');
     const start = await app.inject({ method: 'GET', url: '/start', cookies: { sid: mallory } });
     assert.strictEqual(start.statusCode, 200);
-    assert.match(start.body, /id="createTenant"/);
+    assert.match(start.body, /id="wizard"/);
+    assert.match(start.body, /<script src="\/ui\/start\.js"><\/script>/);
+    assert.match(start.headers['content-security-policy'], /script-src 'self'/);
     const anonymous = await app.inject({ method: 'GET', url: '/start' });
     assert.strictEqual(anonymous.headers.location, '/auth/github/login?returnTo=%2Fstart');
     assert.strictEqual((await signInWithRedirect(app, 'mallory', anonymous.headers.location)).location, '/start');
@@ -1041,6 +1043,28 @@ test('get started: someone without a workspace lands on /start and creates one; 
     const full = buildApp({ pool: null, auth: AUTH, githubApp: { appId: 1, slug: 's', privateKey: 'k' }, atlassian: { clientId: 'a', clientSecret: 'b', encryptionKey: Buffer.alloc(32) } });
     t.after(() => full.close());
     assert.deepStrictEqual((await full.inject({ method: 'GET', url: '/api/features' })).json(), { githubApp: true, jira: true, githubWebhooks: false, jiraWebhooks: false });
+});
+
+test('get started, steps 3 and 4: /t/<id>/start is the workspace admins\' wizard; members go to the dashboard', async (t) => {
+    const { app, alice, tenantId } = await setup(t);
+    const page = await app.inject({ method: 'GET', url: `/t/${tenantId}/start`, cookies: { sid: alice } });
+    assert.strictEqual(page.statusCode, 200);
+    assert.match(page.body, /id="wizard"/);
+    assert.match(page.headers['content-security-policy'], /script-src 'self'/);
+
+    const bob = await signIn(app, 'bob');
+    const link = new URL((await app.inject({ method: 'POST', url: `/tenants/${tenantId}/invitations`, cookies: { sid: alice }, payload: { role: 'member' } })).json().url).pathname;
+    assert.strictEqual((await app.inject({ method: 'POST', url: `${link}/accept`, cookies: { sid: bob } })).statusCode, 201);
+    const member = await app.inject({ method: 'GET', url: `/t/${tenantId}/start`, cookies: { sid: bob } });
+    assert.strictEqual(member.statusCode, 302);
+    assert.strictEqual(member.headers.location, `/t/${tenantId}/`);
+
+    const mallory = await signIn(app, 'mallory');
+    assert.strictEqual((await app.inject({ method: 'GET', url: `/t/${tenantId}/start`, cookies: { sid: mallory } })).statusCode, 404);
+    assert.strictEqual((await app.inject({ method: 'GET', url: '/t/not-a-uuid/start', cookies: { sid: alice } })).statusCode, 400);
+    const anonymous = await app.inject({ method: 'GET', url: `/t/${tenantId}/start` });
+    assert.strictEqual(anonymous.statusCode, 302);
+    assert.strictEqual(anonymous.headers.location, `/auth/github/login?returnTo=${encodeURIComponent(`/t/${tenantId}/start`)}`);
 });
 
 test('Sources: reading flags from an endpoint -- addresses per environment, a token never shown back, Test, the signing secret', async () => {

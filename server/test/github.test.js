@@ -41,8 +41,8 @@ async function setup(t) {
 }
 
 /** Runs install → GitHub → setup → sign-in → callback for `code` and returns the callback response. */
-async function connect(app, sid, code, tenantId, installationId) {
-    const install = await app.inject({ method: 'GET', url: `/tenants/${tenantId}/github/install`, cookies: { sid } });
+async function connect(app, sid, code, tenantId, installationId, { query = '', extraCookies = {} } = {}) {
+    const install = await app.inject({ method: 'GET', url: `/tenants/${tenantId}/github/install${query}`, cookies: { sid } });
     assert.strictEqual(install.statusCode, 302, install.body);
     const target = new URL(install.headers.location);
     assert.strictEqual(target.origin + target.pathname, 'https://github.com/apps/shipscope-test/installations/new');
@@ -58,7 +58,9 @@ async function connect(app, sid, code, tenantId, installationId) {
     assert.strictEqual(setupRes.headers.location, '/auth/github/login');
     const ghLink = setupRes.cookies.find((c) => c.name === 'gh_link').value;
 
-    const { callback } = await signInWithRedirect(app, code, '/auth/github/login', { gh_link: ghLink });
+    const wizard = install.cookies.find((c) => c.name === 'wizard_return');
+    const wizardCookie = wizard && wizard.value ? { wizard_return: wizard.value } : {};
+    const { callback } = await signInWithRedirect(app, code, '/auth/github/login', { gh_link: ghLink, ...wizardCookie, ...extraCookies });
     return callback;
 }
 
@@ -119,6 +121,33 @@ test('an admin connects the GitHub App and chooses tracked repos', async (t) => 
 
     assert.strictEqual((await app.inject({ method: 'DELETE', url: `/tenants/${tenantId}/github/repos/70104`, cookies: { sid: alice } })).statusCode, 204);
     assert.strictEqual((await app.inject({ method: 'DELETE', url: `/tenants/${tenantId}/github/repos/70104`, cookies: { sid: alice } })).statusCode, 404);
+});
+
+test('started from the first-run wizard (?from=start), the installation ends back in it', async (t) => {
+    const { app, newTenant } = await setup(t);
+    const alice = await signIn(app, 'alice');
+    const tenantId = await newTenant(alice, 'Acme');
+    const other = await newTenant(alice, 'Other');
+
+    const bad = await app.inject({ method: 'GET', url: `/tenants/${tenantId}/github/install?from=elsewhere`, cookies: { sid: alice } });
+    assert.strictEqual(bad.statusCode, 400, 'only `start` is a known origin');
+
+    const callback = await connect(app, alice, 'alice', tenantId, ACME, { query: '?from=start' });
+    assert.strictEqual(callback.statusCode, 302, callback.body);
+    assert.strictEqual(callback.headers.location, `/t/${tenantId}/start`);
+    const cleared = callback.cookies.find((c) => c.name === 'wizard_return');
+    assert.ok(cleared && cleared.value === '', 'the cookie is used once');
+
+    // A wizard cookie of another workspace (an older attempt) never redirects this one.
+    const mismatched = await connect(app, alice, 'alice', tenantId, ACME, { extraCookies: { wizard_return: other } });
+    assert.strictEqual(mismatched.headers.location, `/t/${tenantId}/settings#github`);
+    const junk = await connect(app, alice, 'alice', tenantId, ACME, { extraCookies: { wizard_return: '//evil.example' } });
+    assert.strictEqual(junk.headers.location, `/t/${tenantId}/settings#github`);
+
+    // Started from Settings, the install clears a leftover wizard cookie.
+    const install = await app.inject({ method: 'GET', url: `/tenants/${tenantId}/github/install`, cookies: { sid: alice, wizard_return: tenantId } });
+    const leftover = install.cookies.find((c) => c.name === 'wizard_return');
+    assert.ok(leftover && leftover.value === '', 'cleared');
 });
 
 test('an edited installation_id for someone else\'s organization is refused (the user can\'t access it)', async (t) => {

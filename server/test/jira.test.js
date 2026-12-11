@@ -106,15 +106,16 @@ async function setup(t, { codes = {}, offline } = {}) {
     assert.strictEqual((await app.inject({ method: 'POST', url: `${new URL(link).pathname}/accept`, cookies: { sid: bob } })).statusCode, 201);
 
     /** connect -> Atlassian -> callback with `code`; returns the callback response. */
-    const connect = async (sid, code, { tamperState = false, query } = {}) => {
-        const start = await app.inject({ method: 'GET', url: `/tenants/${tenantId}/jira/connect`, cookies: { sid } });
+    const connect = async (sid, code, { tamperState = false, query, from = '', extraCookies = {} } = {}) => {
+        const start = await app.inject({ method: 'GET', url: `/tenants/${tenantId}/jira/connect${from}`, cookies: { sid } });
         if (start.statusCode !== 302) return start;
         const state = new URL(start.headers.location).searchParams.get('state');
         const cookie = start.cookies.find((c) => c.name === 'jira_connect');
+        const wizard = start.cookies.find((c) => c.name === 'wizard_return' && c.value);
         return app.inject({
             method: 'GET',
             url: `/auth/atlassian/callback?${query ? query.replace('__STATE__', state) : `code=${code}&state=${tamperState ? 'x'.repeat(22) : state}`}`,
-            cookies: { sid, jira_connect: cookie.value },
+            cookies: { sid, jira_connect: cookie.value, ...(wizard ? { wizard_return: wizard.value } : {}), ...extraCookies },
         });
     };
     const status = async (sid = alice) => (await app.inject({ method: 'GET', url: `/tenants/${tenantId}/jira`, cookies: { sid } })).json();
@@ -150,6 +151,21 @@ test('connect: an admin links one Jira site; only an encrypted refresh token is 
     const again = await app.inject({ method: 'GET', url: `/tenants/${tenantId}/jira/projects`, cookies: { sid: alice } });
     assert.strictEqual(again.statusCode, 200, 'works again with the rotated refresh token');
     assert.strictEqual(atlassian.calls.filter((u) => u.endsWith('/oauth/token')).length, 3, 'one code exchange + one refresh per use');
+});
+
+test('connect: started from the first-run wizard (?from=start), it ends back in it', async (t) => {
+    const { app, alice, tenantId, connect } = await setup(t, { codes: { c1: [SITE_A], c2: [SITE_A], c3: [SITE_A] } });
+    assert.strictEqual((await app.inject({ method: 'GET', url: `/tenants/${tenantId}/jira/connect?from=x`, cookies: { sid: alice } })).statusCode, 400);
+
+    const res = await connect(alice, 'c1', { from: '?from=start' });
+    assert.strictEqual(res.statusCode, 302, res.body);
+    assert.strictEqual(res.headers.location, `/t/${tenantId}/start`);
+
+    const other = '00000000-0000-4000-8000-000000000000';
+    const mismatched = await connect(alice, 'c2', { extraCookies: { wizard_return: other } });
+    assert.strictEqual(mismatched.headers.location, `/t/${tenantId}/settings#jira`, 'a cookie of another workspace is ignored');
+    const plain = await connect(alice, 'c3');
+    assert.strictEqual(plain.headers.location, `/t/${tenantId}/settings#jira`);
 });
 
 test('connect: the state must round-trip; declined consent, missing offline access or no Jira site store nothing', async (t) => {

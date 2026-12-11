@@ -4,6 +4,7 @@ const { createSession, getSessionUser, deleteSession } = require('../lib/session
 const { upsertUser, listTenantsForUser } = require('../lib/tenants');
 const { getInstallation, userCanAccessInstallation } = require('../lib/github-app');
 const { linkInstallation } = require('../lib/github-connections');
+const { wizardReturn } = require('../lib/wizard-return');
 const { createSuiteClient, SuiteSignInError } = require('../lib/suite-oidc');
 const { upsertSuiteUser, syncSuiteMemberships, refusedBySuiteOnly, SuiteOnlyAccessError } = require('../lib/suite-members');
 
@@ -23,6 +24,7 @@ function registerAuthRoutes(app, ctx) {
     const { pool, auth, githubApp, fetchFn, baseCookie, requireUser, safeEqual, splitCookie, suite, DASHBOARD_HEADERS,
         cookies: { SESSION_COOKIE, LINK_COOKIE }, UUID_PATTERN, STATE_TTL_SECONDS, RETURN_TO_PATTERN, POST_LOGIN_REDIRECT } = ctx;
     const redirectUri = `${auth.publicBaseUrl}/auth/github/callback`;
+    const { wizardDestination } = wizardReturn(ctx);
     const returnToQuery = {
         type: 'object',
         additionalProperties: false,
@@ -196,7 +198,7 @@ function registerAuthRoutes(app, ctx) {
             if (await refusedBySuiteOnly(pool, { tenantId, user })) throw new SuiteOnlyAccessError();
             const installation = await getInstallation({ app: githubApp, installationId, fetch: fetchFn });
             await linkInstallation(pool, { tenantId, actorUserId: user.id, installation });
-            return reply.redirect(`/t/${tenantId}/settings#github`);
+            return reply.redirect(wizardDestination(request, reply, tenantId) || `/t/${tenantId}/settings#github`);
         }
 
         // The cookie was validated when set, but it's client-controlled: check it again before redirecting.

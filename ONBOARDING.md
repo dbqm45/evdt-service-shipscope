@@ -14,7 +14,11 @@ GitHub environments seen so far, each with a choice of test, qa, prod or skip.
 
 ## Setting up a workspace
 
-Sign in with GitHub and create a workspace at `/start`. Its Settings page (`/t/<workspace>/settings`) opens with a
+Sign in and create a workspace at `/start`, the first-run wizard: pick the sources DI Release reads (GitHub
+deployments always, Jira issues and feature flags if you want them) and name the workspace. Its next steps
+(`/t/<workspace>/start`) install the GitHub App and track repositories, connect Jira, create a flag source with its
+token, and make an invitation link for your team; GitHub and Atlassian bring you back to the wizard. Whatever you skip
+is waiting in Settings. Its Settings page (`/t/<workspace>/settings`) opens with a
 **Getting started** checklist that shows where you are; admins can hide it. The steps:
 
 1. **Install the GitHub App** on the GitHub organization or account you deploy from (Settings → GitHub → Install the GitHub App).

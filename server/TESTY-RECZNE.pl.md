@@ -242,6 +242,17 @@ Dwie umiejętności, które się przydadzą:
 24. Jako jedyny admin kliknij **Leave** przy sobie. Powinien pojawić się czerwony komunikat, a Ty zostajesz w
     workspace (ostatniego admina nie da się usunąć).
 
+23b. Kreator pierwszego uruchomienia: otwórz `<adres>/start` (jako osoba bez workspace'u albo wpisując adres).
+    Krok 2: GitHub jest zaznaczony i wymagany; Jira ma dopisek „Not set up on this server”, jeśli serwer nie ma
+    aplikacji Atlassian; licznik pod spodem zmienia się przy odznaczaniu. Wpisz nazwę → **Continue**: adres zmienia się
+    na `/t/<id>/start`, krok 3 pokazuje karty tylko wybranych źródeł, a **Continue** jest nieaktywne z dopiskiem „Track
+    a repository to go on”. **Install the GitHub App** → po instalacji na GitHubie wracasz do kroku 3 (nie do
+    ustawień), z listą repozytoriów; **Track** przy jednym → przycisk zmienia się na „Tracked”, **Continue** staje się
+    aktywne. **Connect Jira** → po zgodzie w Atlassian też wracasz do kroku 3, karta Jiry ma „Connected”. **Create
+    source and token** → token widać raz. **Continue** → krok 4: **Create link** daje link zaproszenia, „What is
+    connected” zgadza się z krokiem 3, **Open the dashboard** otwiera dashboard. Instalacja zaczęta z ustawień nadal
+    kończy się w ustawieniach. Drugie konto (członek) otwierające `<adres>/t/<id>/start` trafia na dashboard.
+
 23a. Utwórz nowy workspace (`<adres>/start`) i otwórz jego dashboard. Powinien pojawić się pomarańczowy pasek
     „This workspace has no data yet. Finish setting it up →”. Kliknij go: otwiera się **Getting started** w
     ustawieniach z listą kroków (GitHub, repozytoria, pierwsze deploye, a dalej opcjonalnie Jira, tablice, flagi,
