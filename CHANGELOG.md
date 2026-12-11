@@ -7,6 +7,12 @@ dashboard, not a published package), so entries are grouped by date instead. See
 ShipScope is, `CLAUDE.md` for the technical reference, and `FAQ.md` for how specific numbers/badges are
 calculated.
 
+## [0.2.88] - 2026-12-11
+
+### Added
+
+- **SHP:** rebuild the Environments screen after the suite's canvas (#159)
+
 ## [0.2.87] - 2026-12-11
 
 ### Added
