@@ -202,6 +202,9 @@ async function detectReleaseEvents(pool, { tenantId, now = new Date(), log = () 
  */
 async function deliverEvents(pool, { encryptionKey, fetchImpl, localMode = false, now = new Date(), log = () => {} }) {
     const totals = { delivered: 0, failed: 0, retried: 0 };
+    // `now` is JavaScript's clock (milliseconds), next_attempt_at mostly Postgres's now() (microseconds): a row queued
+    // within the same millisecond as `now` is due, so compare at `now`'s resolution (`< now + 1 ms`, which the
+    // event_outbox_due index can still serve). Otherwise it would wait for the next run.
     const { rows: tenants } = await pool.query('SELECT id FROM tenants ORDER BY created_at');
     for (const { id: tenantId } of tenants) {
         const due = await withScope(pool, { tenantId }, async (client) => {
@@ -210,7 +213,7 @@ async function deliverEvents(pool, { encryptionKey, fetchImpl, localMode = false
                         EXISTS (SELECT 1 FROM pdi_connections p WHERE p.tenant_id = s.tenant_id AND p.subscription_id = s.id AND p.disconnected_at IS NULL) AS pdi
                  FROM event_outbox o
                  JOIN event_subscriptions s ON s.tenant_id = o.tenant_id AND s.id = o.subscription_id
-                 WHERE o.tenant_id = $1 AND o.delivered_at IS NULL AND o.failed_at IS NULL AND o.next_attempt_at <= $2
+                 WHERE o.tenant_id = $1 AND o.delivered_at IS NULL AND o.failed_at IS NULL AND o.next_attempt_at < $2::timestamptz + interval '1 millisecond'
                  ORDER BY o.created_at LIMIT $3`,
                 [tenantId, now, BATCH]
             );

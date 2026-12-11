@@ -439,7 +439,9 @@ flag in `NODE_OPTIONS` or argv replaces it) and log one warning naming the flag 
   `eventDeliveryTick()` (every minute, `EVENT_DELIVERY_LOCK`) → `deliverEvents()`: a `safeFetch()` POST (its
   `method`/`body` options) with `X-ShipScope-Timestamp`/`-Event`/`-Signature: v1=HMAC-SHA256(workspace signing secret,
   "<timestamp>.<body>")` (`eventSignature()`), retried after 1, 2, 4… minutes up to an hour, given up after 10
-  attempts; the subscription keeps `last_error` (`server/test/release-events.test.js`). Both run only with
+  attempts; the subscription keeps `last_error` (`server/test/release-events.test.js`). A row is due once the run's
+  `now` (JavaScript, milliseconds) reaches its `next_attempt_at` (Postgres, microseconds) at `now`'s resolution
+  (`server/test/pdi-connection.test.js`). Both run only with
   `TOKEN_ENCRYPTION_KEY`.
 - **Service API (F5)** — `lib/service-api.js`, `routes/service.js` (migration `040`, `service_tokens`, RLS, read
   through its own policy like `ingest_tokens`: `app.service_token_hash`): admins create read-only tokens per workspace
