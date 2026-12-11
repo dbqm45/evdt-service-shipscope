@@ -101,8 +101,8 @@ localhost.
 - Workflow actions are pinned to a full commit SHA with `# vX.Y.Z` (`test/workflows.test.js`); Dependabot
   (`.github/dependabot.yml`) bumps them monthly in one PR. Why: `design-docs/SECURITY.md`.
 - Workflows: `test.yml` (PR title check + root tests + actionlint in one job; a title edit re-checks only the title, a
-  description edit is skipped; actionlint is a release binary checked against a pinned SHA-256, bumped by hand) and `server-test.yml` on PRs (a newer push cancels the older run), `browser-test.yml` on PRs touching `docs/`,
-  `browser-test/`, `server/ui/` or the server's page renderers, `release.yml` on every merge to `main`, whose `verify` job is main's only test run
+  description edit is skipped; actionlint is a release binary checked against a pinned SHA-256, bumped by hand) and `server-test.yml` on PRs (a newer push cancels the older run), `browser-test.yml` (with Postgres) on PRs touching `docs/`,
+  `browser-test/`, `server/ui/`, `server/lib/`, `server/routes/`, `server/web.js` or the migrations, `release.yml` on every merge to `main`, whose `verify` job is main's only test run
   (both suites) and gates the tag. Each job bills at least a minute, so small steps share a job.
 
 ## Tests — `node:test`, not Jest
@@ -119,7 +119,11 @@ localhost.
   `page.route()` with the real header (`server/lib/content-security-policy.js`) and the server's allowlisted files
   (`lib/dashboard-assets.js`) and renderers (`lib/auth-pages.js`, `lib/status-page.js`, which need no dependency):
   nothing may be blocked by the policy, and axe-core (WCAG 2.0/2.1 A and AA) fails on a `serious` or `critical`
-  problem (the rest is printed). Settings and the wizard are not in it yet (S4b). `test/frontend-load-order.test.js` loads every file in `docs/index.html` order. A view test's
+  problem (the rest is printed); the shared part is `axe-check.js`. Its `settings.test.js` (S4b) runs the real server
+  (`server/web.js` with `server/test/helpers`' fake GitHub and Atlassian, required from `server/`, on
+  `TEST_DATABASE_URL`, else skipped) on a seeded workspace and an empty one and checks the same way every Settings page
+  as an admin, `#general`/`#github` as a member, the repository card, the Track repository picker, a token shown once,
+  Advanced sources and the wizard's steps 2–4. `test/frontend-load-order.test.js` loads every file in `docs/index.html` order. A view test's
   `FILES` list must include `app-components`.
 
 ## Type discipline (plain JavaScript)
@@ -562,7 +566,7 @@ flag in `NODE_OPTIONS` or argv replaces it) and log one warning naming the flag 
   menu's Workspace group with `#settingsLink` shows only in API mode. Every page and asset is
   served with `DASHBOARD_HEADERS` (`web.js`), including the Content-Security-Policy of `lib/content-security-policy.js`
   with `script-src 'self'` and `style-src 'self'` (no inline scripts, no `<style>` and no style attribute;
-  `server/test/content-security-policy.test.js` checks the sources, `browser-test/accessibility.test.js` the pages).
+  `server/test/content-security-policy.test.js` checks the sources, `browser-test/accessibility.test.js` and `settings.test.js` the pages).
 
 ## Dashboard data (what `GET /api/tenants/:id/dashboard-data` returns)
 

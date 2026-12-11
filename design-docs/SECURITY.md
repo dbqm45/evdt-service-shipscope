@@ -150,7 +150,8 @@ klasy w `style.css`.
 
 `server/test/content-security-policy.test.js` sprawdza źródła (strony, skrypty, które budują znaczniki, i strony
 renderowane przez serwer), a `browser-test/accessibility.test.js` ładuje dashboard i strony serwera w Chromium z tym
-samym nagłówkiem i nie dopuszcza żadnego naruszenia polityki.
+samym nagłówkiem i nie dopuszcza żadnego naruszenia polityki. `browser-test/settings.test.js` (S4b) robi to samo
+z Ustawieniami i kreatorem pierwszego uruchomienia, podanymi przez prawdziwy serwer na testowej bazie.
 
 ### Czego to nie załatwia
 

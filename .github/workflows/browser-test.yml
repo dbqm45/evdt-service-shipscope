@@ -4,18 +4,21 @@ name: Browser tests
 # they render: the matrix rows aligned across the environment cards, the flags lists scrolled together, every tab
 # without a script error or a horizontal scrollbar (layout.test.js), and accessibility (axe-core, WCAG A and AA) under
 # the server's Content-Security-Policy on every view and on the sign-in, invitation and status pages
-# (accessibility.test.js). The root tests' stub DOM cannot check any of it. The dashboard shows its built-in sample
-# data and the server's pages come from its own renderers, so no server and no database.
+# (accessibility.test.js), and the same checks on every page of Settings and the first-run wizard served by the real
+# server on a test Postgres with a fake GitHub and Atlassian (settings.test.js). The root tests' stub DOM cannot check
+# any of it. The dashboard shows its built-in sample data; Settings and the wizard need the server and its database.
 on:
   pull_request:
     paths:
       - 'docs/**'
       - 'browser-test/**'
       - 'server/ui/**'
-      - 'server/lib/auth-pages.js'
-      - 'server/lib/status-page.js'
-      - 'server/lib/dashboard-assets.js'
-      - 'server/lib/content-security-policy.js'
+      - 'server/lib/**'
+      - 'server/routes/**'
+      - 'server/web.js'
+      - 'server/migrations/**'
+      - 'server/test/helpers/**'
+      - 'server/package-lock.json'
       - '.github/workflows/browser-test.yml'
 
 permissions:
@@ -30,14 +33,36 @@ jobs:
   layout:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
       - run: npm ci --prefix browser-test
+      # settings.test.js runs the server itself (server/web.js and its test helpers) on the test database.
+      - run: npm ci --prefix server
+      - name: Bootstrap test Postgres role
+        run: node server/scripts/setup-test-db.js
+        env:
+          ADMIN_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
       # Chromium only, the build matching the pinned playwright, with the system libraries it needs.
       - name: Install Chromium
         working-directory: browser-test
         run: npx playwright install --with-deps chromium
       - run: npm test --prefix browser-test
+        env:
+          TEST_DATABASE_URL: postgres://shipscope_app:shipscope_app@localhost:5432/postgres

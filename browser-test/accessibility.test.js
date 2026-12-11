@@ -6,12 +6,11 @@
 // style attribute or an inline script the policy blocks shows here as a violation. The server's page renderers
 // (server/lib/auth-pages.js, server/lib/status-page.js) need no dependency, so no server and no database run.
 // The dashboard sits under /preview/, which is not /t/<tenantId>/, so it shows the built-in FALLBACK sample data.
-// A violation of impact `serious` or `critical` fails the test; `moderate` and `minor` ones are only printed.
+// The checks themselves (axe-core, the policy, errors) are in axe-check.js.
 // Run: npm ci && npx playwright install chromium && npm test (in browser-test/). CHROMIUM_PATH picks another binary.
 
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
-const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
 
@@ -22,10 +21,9 @@ const { loadDashboardAssets, loadUiAssets, loadSuiteMarks, loadDesignAssets } = 
 const { renderSignInPage, renderSignInError } = require('../server/lib/auth-pages');
 const { statusModel, renderStatusPage } = require('../server/lib/status-page');
 
+const { AXE, AXE_PATH, watchPage, checkPage } = require('./axe-check');
+
 const ORIGIN = 'http://shipscope.test';
-const AXE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
-const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
-const FAILING = new Set(['serious', 'critical']);
 const HTML = 'text/html; charset=utf-8';
 const JSON_TYPE = 'application/json; charset=utf-8';
 
@@ -73,7 +71,7 @@ async function serve(route) {
     });
     const asset = (map, name) => (map.has(name) ? send(map.get(name).body, map.get(name).type) : send('not found', 'text/plain', 404));
 
-    if (pathname === '/__axe.js') return send(AXE, 'text/javascript; charset=utf-8');
+    if (pathname === AXE_PATH) return send(AXE, 'text/javascript; charset=utf-8');
     if (pathname.startsWith('/preview/design/')) return asset(design, pathname.slice('/preview/design/'.length));
     if (pathname.startsWith('/preview/')) return asset(dashboard, pathname.slice('/preview/'.length) || 'index.html');
     if (pathname.startsWith('/ui/design/')) return asset(design, pathname.slice('/ui/design/'.length));
@@ -105,34 +103,10 @@ async function open(t, address, { width = 1440, height = 900 } = {}) {
     t.after(() => context.close());
     await context.route('**/*', (route) => (route.request().url().startsWith(`${ORIGIN}/`) ? serve(route) : route.abort()));
     const page = await context.newPage();
-    const errors = [];
-    page.on('pageerror', (e) => errors.push(e.message));
-    page.on('console', (m) => { if (m.type() === 'error' && !/status of 404/.test(m.text())) errors.push(m.text()); });
-    await page.addInitScript(() => {
-        window.__cspViolations = [];
-        document.addEventListener('securitypolicyviolation', (e) => window.__cspViolations.push(`${e.violatedDirective} ${e.blockedURI || ''} ${e.sample || ''}`.trim()));
-    });
+    const errors = await watchPage(page);
     await page.goto(`${ORIGIN}${address}`);
     await page.waitForLoadState('networkidle');
     return { page, errors };
-}
-
-/** Runs axe on the page; fails on the serious and critical violations, prints the rest. */
-async function checkPage(t, page, errors, label) {
-    // Read before axe runs: axe adds <style> elements of its own, which the policy blocks (and the console reports) too.
-    const csp = await page.evaluate(() => window.__cspViolations.slice());
-    const pageErrors = errors.slice();
-    await page.addScriptTag({ url: `${ORIGIN}/__axe.js` });
-    const results = await page.evaluate(async (tags) => {
-        const r = await window.axe.run(document, { runOnly: { type: 'tag', values: tags }, resultTypes: ['violations'] });
-        return r.violations.map((v) => ({ id: v.id, impact: v.impact, help: v.help, targets: v.nodes.slice(0, 5).map((n) => n.target.join(' ')), count: v.nodes.length }));
-    }, TAGS);
-    const describe = (v) => `${v.impact} ${v.id} (${v.count}): ${v.help} — ${v.targets.join(' | ')}`;
-    const minor = results.filter((v) => !FAILING.has(v.impact));
-    if (minor.length) t.diagnostic(`${label}: ${minor.map(describe).join('; ')}`);
-    assert.deepStrictEqual(csp, [], `${label}: blocked by the Content-Security-Policy`);
-    assert.deepStrictEqual(pageErrors, [], `${label}: script or console errors`);
-    assert.deepStrictEqual(results.filter((v) => FAILING.has(v.impact)).map(describe), [], `${label}: serious or critical accessibility problems`);
 }
 
 // Every view of the menu, with the pdi layer (Release plan) and Insights (Flow metrics) on.
