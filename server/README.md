@@ -152,6 +152,7 @@ Webhooks (migration `013`; the worker picks up what they ask for every 30 second
 | `GET /t/:tenantId/` | session + member (else sign-in and back) | The dashboard page (`docs/index.html`). |
 | `GET /t/:tenantId/:asset` | — | `style.css`, `favicon.svg`, `app-*.js` only (the same public code GitHub Pages serves). |
 | `GET /api/tenants/:tenantId/jira-issues?pi=PI-27.3` | session + member | One PI's issues (what a `data/jira-issues/<PI>.json` shard holds); `pi=@now` gives every board's current increment together; `pi=@changes` gives the work items read from the tracked repos (F1: changes as Epics over their tasks, `lib/work-items.js`). |
+| `GET /api/tenants/:tenantId/suite-apps` | session + member | The suite's app switcher (contract 0.38.0): for a person signed in through the suite in a workspace linked to a suite organization, `{ organization, current: "di-release", apps: [{ app, name, url, access, mark }] }` from the identity service (`lib/suite-apps.js`, cached 5 minutes); otherwise, or when the identity service cannot answer, `{ apps: null }` and the page shows no menu. |
 | `GET /api/tenants/:tenantId/dashboard-data` | session + member | Everything the page loads (shapes in CLAUDE.md, "Dashboard data"): `deployments` (repo short name as `component`; `version` is the resolved release/tag/version-file/message label, else the short sha; `driftBehind` on each environment's latest successful deploy), `issueDeployments`, `componentsOrder` (tracked repos), `lastSyncedAt`, `flagsMeta`/`flagStates`/`flagStateHistory` (flags some source still reports; each value also carries `state`, `rollout` and `sourceName`); `jiraIndex` (current increment -- `@now` when boards are in different ones -- and every synced increment with its `kind` (`pi`/`sprint`/`now`) and sprints) and `issueStatusIndex` (per issue key, its newest PI). |
 
 Deployments and settings:
@@ -464,6 +465,17 @@ pauses syncs on its own and is not reported. Jira is `expired` when its grant wa
 (ShipScope's own message), `error` for any other recorded failure. Errors are fixed phrases, never the stored text,
 which can quote GitHub or Atlassian; no token, installation id, address, e-mail or workspace id is in the answer.
 `app` is `SUITE_CLIENT_ID` (default `di-release`).
+
+## The suite's app switcher
+
+With the suite sign-in set up (`SUITE_ISSUER`, `SUITE_CLIENT_SECRET`), the dashboard and settings show the suite's
+grid menu (the one DI Decision has) to people who signed in through the suite, in a workspace linked to a suite
+organization. The list comes from the identity service, `GET <issuer origin>/api/suite/applications?organization=&sub=`
+with a client_credentials token of the `SUITE_CLIENT_ID` client (default `di-release`), whose service account needs the
+role `di-identity:applications-reader` (di-identity's `configure` gives it to the suite's confidential clients). Nothing
+else to set. When the identity service cannot answer, the page shows no menu and the web service logs
+`suite applications list unavailable` with the reason (never a token). The look is the pinned copy in `docs/design/`,
+served as `/ui/suite-menu.css` and `/ui/mark-<id>.svg`.
 
 ## Running locally
 

@@ -41,7 +41,7 @@ test('render.yaml: both services build and start from the repo root, so docs/ (t
     }
     assert.strictEqual(byName['shipscope-web'].startCommand, 'node server/web.js');
     assert.strictEqual(byName['shipscope-worker'].startCommand, 'node server/worker.js');
-    for (const pattern of ['docs/*.html', 'docs/*.css', 'docs/*.js', 'docs/*.svg']) {
+    for (const pattern of ['docs/*.html', 'docs/*.css', 'docs/*.js', 'docs/*.svg', 'docs/design/**']) {
         assert.ok(byName['shipscope-web'].buildPaths.includes(pattern), `a dashboard change (${pattern}) redeploys the web service`);
     }
     assert.ok(!byName['shipscope-web'].buildPaths.some((p) => p.startsWith('docs/data')), 'the bots\' data never triggers a deploy');

@@ -2177,6 +2177,10 @@ async function initSettings(){
         return;
     }
     document.getElementById('tenantName').textContent = settingsState.tenant.name;
+    // The suite's app switcher (docs/app-switcher.js, /ui/app-switcher.js): never awaited; without a list nothing shows.
+    if (typeof initSuiteSwitcher === 'function') {
+        initSuiteSwitcher({ tenantId: SETTINGS_TENANT_ID, slot: document.getElementById('suiteApps') });
+    }
     document.title = `ShipScope — ${settingsState.tenant.name} settings`;
     wireEvents(document.getElementById('settingsApp'));
     // Each page is a hash (#github, ...): switching re-renders from what is loaded. Asking for the checklist (the

@@ -41,6 +41,7 @@ const { registerServiceRoutes, ServiceRateLimitError } = require('./routes/servi
 const { ServiceTokenError, ServiceAuthError, ServiceRequestError, ServiceNotFoundError } = require('./lib/service-api');
 const { registerSuiteRoutes, SuiteRateLimitError } = require('./routes/suite');
 const { SuiteSignatureError } = require('./lib/suite-connections');
+const { createSuiteApps } = require('./lib/suite-apps');
 
 const SESSION_COOKIE = 'sid';
 // FR-004: GitHub App installation round trip's last leg lives in both routes/github.js (sets it) and
@@ -160,16 +161,17 @@ function splitCookie(value, first, second) {
  * the small set of cross-domain helpers (requireUser, assertAdminOf, ...) every route file receives through
  * `ctx` instead of its own copy.
  *
- * @param {{ pool: import('pg').Pool, auth?: ReturnType<typeof loadAuthConfig>, githubApp?: ReturnType<typeof loadGitHubAppConfig>, atlassian?: ReturnType<typeof loadAtlassianConfig>, fetch?: typeof fetch, logger?: boolean|object, dashboardDir?: string, mockDashboard?: { data: object, issuesByPi: Record<string, object[]> }|null, ingestRateLimit?: { capacity: number, refillPerSecond: number }, syncIntervalMinutes?: number, encryptionKey?: Buffer|null, sealingKeys?: { publicKey: object, privateKeys: object[] }|null, safeFetch?: Function, oidcVerifier?: { verify: Function }|null, metricsToken?: string|null, localMode?: boolean, suite?: ReturnType<typeof loadSuiteConfig>, suiteConnectionsSecret?: string|null, suiteRateLimit?: { capacity: number, refillPerSecond: number } }} options
+ * @param {{ pool: import('pg').Pool, auth?: ReturnType<typeof loadAuthConfig>, githubApp?: ReturnType<typeof loadGitHubAppConfig>, atlassian?: ReturnType<typeof loadAtlassianConfig>, fetch?: typeof fetch, logger?: boolean|object, dashboardDir?: string, mockDashboard?: { data: object, issuesByPi: Record<string, object[]> }|null, ingestRateLimit?: { capacity: number, refillPerSecond: number }, syncIntervalMinutes?: number, encryptionKey?: Buffer|null, sealingKeys?: { publicKey: object, privateKeys: object[] }|null, safeFetch?: Function, oidcVerifier?: { verify: Function }|null, metricsToken?: string|null, localMode?: boolean, suite?: ReturnType<typeof loadSuiteConfig>, suiteConnectionsSecret?: string|null, suiteRateLimit?: { capacity: number, refillPerSecond: number }, suiteApps?: ReturnType<typeof createSuiteApps>|null }} options
  *   `encryptionKey` (TOKEN_ENCRYPTION_KEY, default the Atlassian config's) seals endpoint tokens and signs endpoint
  *   requests; `sealingKeys` (the public key only) seals endpoint tokens for the worker; `safeFetch` replaces
  *   lib/safe-fetch.js's in tests; `localMode` (lib/local-mode.js, decided once at start) lets the connection with pdi
  *   reach a receiver on loopback; `suite` (lib/config.js loadSuiteConfig) offers the sign-in through the suite's identity
  *   service beside GitHub's (design-docs/SUITE-LOGIN-PLAN.pl.md); `suiteConnectionsSecret` (SUITE_CONNECTIONS_SECRET)
- *   adds GET /api/suite/connections for the suite's Admin Console (lib/suite-connections.js)
+ *   adds GET /api/suite/connections for the suite's Admin Console (lib/suite-connections.js); `suiteApps`
+ *   (lib/suite-apps.js, made from `suite` unless given) feeds the app switcher menu
  * @returns {import('fastify').FastifyInstance}
  */
-function buildApp({ pool, auth, githubApp = null, atlassian = null, fetch: fetchFn = fetch, logger = false, dashboardDir = DEFAULT_DASHBOARD_DIR, mockDashboard = null, ingestRateLimit = null, syncIntervalMinutes = 15, encryptionKey = atlassian ? atlassian.encryptionKey : null, sealingKeys = null, safeFetch = null, oidcVerifier = undefined, metricsToken = null, localMode = false, suite = null, suiteConnectionsSecret = null, suiteRateLimit = undefined }) {
+function buildApp({ pool, auth, githubApp = null, atlassian = null, fetch: fetchFn = fetch, logger = false, dashboardDir = DEFAULT_DASHBOARD_DIR, mockDashboard = null, ingestRateLimit = null, syncIntervalMinutes = 15, encryptionKey = atlassian ? atlassian.encryptionKey : null, sealingKeys = null, safeFetch = null, oidcVerifier = undefined, metricsToken = null, localMode = false, suite = null, suiteConnectionsSecret = null, suiteRateLimit = undefined, suiteApps = undefined }) {
     const app = Fastify({
         // A request id on every log line of a request and in the response (X-Request-Id), so a user's report can be
         // matched to the logs; one sent by the caller (Render's proxy, a load balancer) is kept.
@@ -283,6 +285,10 @@ function buildApp({ pool, auth, githubApp = null, atlassian = null, fetch: fetch
         // GitHub Actions OIDC tokens on the flags ingest are addressed to this server's public origin (lib/github-oidc.js).
         oidcVerifier: oidcVerifier !== undefined ? oidcVerifier : auth && auth.publicBaseUrl ? createOidcVerifier({ audience: auth.publicBaseUrl }) : null,
         requireUser, requireUserOrSignIn, assertAdminOf, signInUrl, suite,
+        // The app switcher's list from the suite's identity service (contract 0.38.0); null without the suite.
+        suiteApps: suiteApps !== undefined ? suiteApps : suite
+            ? createSuiteApps({ suite, fetch: fetchFn, log: (msg, { level = 'info', ...fields } = {}) => app.log[level](fields, msg) })
+            : null,
         safeEqual, splitCookie,
         cookies: { SESSION_COOKIE, LINK_COOKIE },
         UUID_PATTERN, UUID_PARAM, TOKEN_PARAM, GITHUB_ID_PARAM,

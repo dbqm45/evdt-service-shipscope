@@ -29,7 +29,7 @@ async function createSession(pool, userId) {
  *
  * @param {import('pg').Pool} pool
  * @param {string|undefined} token
- * @returns {Promise<{ id: string, githubUserId: number|null, githubLogin: string, fromSuite: boolean }|null>}
+ * @returns {Promise<{ id: string, githubUserId: number|null, githubLogin: string, fromSuite: boolean, suiteSub: string|null }|null>}
  */
 async function getSessionUser(pool, token) {
     if (typeof token !== 'string' || !token) return null;
@@ -42,7 +42,7 @@ async function getSessionUser(pool, token) {
     if (rows.length === 0) return null;
     const row = rows[0];
     // `githubLogin` is the name shown for the user: the GitHub login, or the suite's name for a person from the suite.
-    return { id: row.id, githubUserId: row.github_user_id === null ? null : Number(row.github_user_id), githubLogin: row.github_login, fromSuite: row.suite_sub !== null };
+    return { id: row.id, githubUserId: row.github_user_id === null ? null : Number(row.github_user_id), githubLogin: row.github_login, fromSuite: row.suite_sub !== null, suiteSub: row.suite_sub };
 }
 
 /**

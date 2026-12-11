@@ -11,6 +11,8 @@ RUN npm ci --prefix server --omit=dev --no-audit --no-fund && npm cache clean --
 
 COPY adapters/flags/*.js ./adapters/flags/
 COPY docs/*.html docs/*.css docs/*.js docs/*.svg ./docs/
+# The suite's look (a pinned copy, scripts/sync-design.js): the app switcher's stylesheet and the marks.
+COPY docs/design ./docs/design
 COPY server ./server
 
 USER node

@@ -122,6 +122,12 @@ body { margin:0; background:var(--bg); color:var(--text); font-family:var(--font
 .settings-link:hover { color:var(--text); }
 .settings-link:focus-visible { color:var(--text); outline:2px solid var(--brand-accent); outline-offset:-2px; border-radius:4px; }
 .settings-link[hidden] { display:none; }
+/* The suite's app switcher (app-switcher.js): the button is ShipScope's, the popover the suite's (/ui/suite-menu.css,
+   its tokens scoped to .dis-switcher), always light, in the suite's type. */
+.suite-apps[hidden] { display:none; }
+.suite-apps-button { cursor:pointer; border-radius:6px; }
+.suite-apps-menu[open] > .suite-apps-button { color:var(--text); }
+.suite-apps .dis-switcher { color:var(--ink); font-family:var(--font-sans); font-size:14px; text-align:left; }
 .setup-banner { margin:0 0 16px; padding:10px 14px; border:1px solid var(--run); border-radius:8px; font-size:13px; color:var(--text); }
 .setup-banner a { color:var(--run); font-weight:600; text-decoration:none; }
 .setup-banner a:hover, .setup-banner a:focus-visible { text-decoration:underline; }

@@ -26,7 +26,7 @@ function loadDashboardAssets(dir) {
 
 // The server's own pages (ui/: settings, get started) and the dashboard files they reuse, served at /ui/<name>.
 const UI_PATTERN = /^(settings\.html|start\.html|invite\.html|settings\.js|start\.js|invite\.js|settings\.css)$/;
-const UI_SHARED = ['style.css', 'favicon.svg', 'app-html.js', 'theme.js'];
+const UI_SHARED = ['style.css', 'favicon.svg', 'app-html.js', 'theme.js', 'app-switcher.js'];
 
 /**
  * @param {string} dir the server's ui/ directory
@@ -43,4 +43,33 @@ function loadUiAssets(dir, dashboardAssets) {
     return assets;
 }
 
-module.exports = { loadDashboardAssets, loadUiAssets, ASSET_PATTERN };
+// The suite's app switcher (contract 0.38.0): built from the pinned copy of the suite's look in docs/design/
+// (scripts/sync-design.js), never edited. The tokens are scoped to the menu's popover, `:root` → `.dis-switcher`,
+// because a few of their names (--muted, --ok, --font-mono) are also ShipScope's own: the dashboard keeps its look.
+// The marks are served as /ui/mark-<client id>.svg.
+const SUITE_MENU_CSS = 'suite-menu.css';
+
+/**
+ * @param {string} dashboardDir the docs/ directory
+ * @returns {{ assets: Map<string, { body: string, type: string }>, marks: Set<string> }} nothing when the copy is absent
+ */
+function loadSuiteMenuAssets(dashboardDir) {
+    const assets = new Map();
+    const marks = new Set();
+    const design = path.join(dashboardDir, 'design');
+    if (!fs.existsSync(path.join(design, 'tokens.css')) || !fs.existsSync(path.join(design, 'components.css'))) return { assets, marks };
+    const tokens = fs.readFileSync(path.join(design, 'tokens.css'), 'utf8');
+    if (tokens.split(':root {').length !== 2) throw new Error('docs/design/tokens.css has exactly one :root block');
+    const css = `${tokens.replace(':root {', '.dis-switcher {')}\n${fs.readFileSync(path.join(design, 'components.css'), 'utf8')}`;
+    assets.set(SUITE_MENU_CSS, { body: css, type: TYPES['.css'] });
+    const markDir = path.join(design, 'marks');
+    for (const name of fs.existsSync(markDir) ? fs.readdirSync(markDir) : []) {
+        const id = name.replace(/\.svg$/, '');
+        if (!/^[a-z][a-z0-9-]{1,40}$/.test(id) || !name.endsWith('.svg')) continue;
+        assets.set(`mark-${id}.svg`, { body: fs.readFileSync(path.join(markDir, name), 'utf8'), type: TYPES['.svg'] });
+        marks.add(id);
+    }
+    return { assets, marks };
+}
+
+module.exports = { loadDashboardAssets, loadUiAssets, loadSuiteMenuAssets, SUITE_MENU_CSS, ASSET_PATTERN };
