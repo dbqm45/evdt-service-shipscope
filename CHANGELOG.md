@@ -7,6 +7,12 @@ dashboard, not a published package), so entries are grouped by date instead. See
 ShipScope is, `CLAUDE.md` for the technical reference, and `FAQ.md` for how specific numbers/badges are
 calculated.
 
+## [0.2.89] - 2026-12-11
+
+### Added
+
+- **SHP:** turn /start into the suite's first-run wizard (#160)
+
 ## [0.2.88] - 2026-12-11
 
 ### Added
