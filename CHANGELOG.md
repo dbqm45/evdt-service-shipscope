@@ -7,6 +7,12 @@ dashboard, not a published package), so entries are grouped by date instead. See
 ShipScope is, `CLAUDE.md` for the technical reference, and `FAQ.md` for how specific numbers/badges are
 calculated.
 
+## [0.2.90] - 2026-12-11
+
+### Added
+
+- **SHP:** sign-in, invitation and status pages in the suite's look (#161)
+
 ## [0.2.89] - 2026-12-11
 
 ### Added

@@ -7,6 +7,12 @@ dashboard, nie publikowany pakiet), dlatego wpisy są pogrupowane według dat. I
 ShipScope, znajdują się w `README.pl.md`, pełne techniczne odniesienie w `CLAUDE.md` (po angielsku), a
 wyjaśnienie sposobu liczenia poszczególnych wartości/badge'y w `FAQ.pl.md`.
 
+## [0.2.90] - 2026-12-11
+
+### Nowe
+
+- **SHP:** sign-in, invitation and status pages in the suite's look (#161)
+
 ## [0.2.89] - 2026-12-11
 
 ### Nowe
