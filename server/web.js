@@ -42,6 +42,7 @@ const { ServiceTokenError, ServiceAuthError, ServiceRequestError, ServiceNotFoun
 const { registerSuiteRoutes, SuiteRateLimitError } = require('./routes/suite');
 const { SuiteSignatureError } = require('./lib/suite-connections');
 const { createSuiteApps } = require('./lib/suite-apps');
+const { CONTENT_SECURITY_POLICY } = require('./lib/content-security-policy');
 
 const SESSION_COOKIE = 'sid';
 // FR-004: GitHub App installation round trip's last leg lives in both routes/github.js (sets it) and
@@ -53,21 +54,7 @@ const LINK_COOKIE = 'gh_link';
 // the address it leads to is fixed, so it can never send anyone elsewhere.
 const WIZARD_COOKIE = 'wizard_return';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-// The pages (dashboard, settings, start, invitation) load scripts only from this server, and none inline: an
-// escaping slip in the markup can then not run script. Inline style attributes stay allowed (bar widths and the
-// like are set from data); the font (Inter, docs/design/fonts/) is this server's own; fetch() goes only to this server.
-const CONTENT_SECURITY_POLICY = [
-    "default-src 'self'",
-    "script-src 'self'",
-    "style-src 'self' 'unsafe-inline'",
-    "font-src 'self'",
-    "img-src 'self' data:",
-    "connect-src 'self'",
-    "object-src 'none'",
-    "base-uri 'none'",
-    "form-action 'self'",
-    "frame-ancestors 'none'",
-].join('; ');
+// The pages' Content-Security-Policy: scripts and styles only from this server's files (lib/content-security-policy.js).
 const DASHBOARD_HEADERS = {
     'cache-control': 'no-cache',
     'x-content-type-options': 'nosniff',

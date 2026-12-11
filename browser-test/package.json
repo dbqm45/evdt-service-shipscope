@@ -1,11 +1,12 @@
 {
   "name": "shipscope-browser-test",
   "private": true,
-  "description": "Layout checks of the dashboard (docs/) in a real browser: what the root tests' stub DOM cannot measure.",
+  "description": "The dashboard (docs/) and the server's pages in a real browser: layout, and accessibility (axe-core) under the server's Content-Security-Policy.",
   "scripts": {
     "test": "node --test \"*.test.js\""
   },
   "devDependencies": {
+    "axe-core": "4.14.1",
     "playwright": "1.65.2"
   }
 }

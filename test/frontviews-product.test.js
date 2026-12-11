@@ -361,7 +361,7 @@ test('epicHeaderHtml: fully released, open bug, ghost flags, empty and collapsed
     const none = call({ epicKey: 'E-3', epicTitle: 'x', epicIssue: null, children: [issue('A-4')] }, [issue('A-4')]);
 
     assert.ok(none.includes('0/1'));
-    assert.ok(none.includes('width:0.0%'));
+    assert.ok(none.includes('data-w="0.0"'));
 
     const empty = call({ epicKey: 'E-4', epicTitle: 'x', epicIssue: null, children: [] }, []);
 

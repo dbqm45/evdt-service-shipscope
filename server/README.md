@@ -222,6 +222,10 @@ not stripped or coerced).
   replayed as a session. Expired rows are ignored on lookup (not yet deleted by any job).
 - **GitHub token**: the user access token from sign-in is used once to read `GET /user` and then discarded,
   never stored.
+- **Pages**: every page and file is served with the Content-Security-Policy of `lib/content-security-policy.js`:
+  scripts and styles only from this server's files (no inline script, event handler, `<style>` or `style=`), fonts
+  and images from here, `fetch()` only to here, no framing. Why and what it does not cover:
+  [design-docs/SECURITY.md](../design-docs/SECURITY.md).
 - **Logs**: request logs strip the query string, so the OAuth `code`/`state` never reach them, and mask
   invitation tokens in paths (`/invitations/:token`). Unexpected errors return a generic 500; details stay in the log.
 - **Invitations**: a 192-bit random token in the link, valid 7 days, single use; only its SHA-256 is stored.

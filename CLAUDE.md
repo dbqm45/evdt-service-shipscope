@@ -81,8 +81,8 @@ localhost.
   (no colour written out there) and never redefines the shared names `--muted`, `--ok`, `--font-mono`; no dark theme,
   no theme switch and no font host. The server serves `tokens.css`, `components.css`, the two woff2 files and
   `marks/di-release.svg` (`DESIGN_FILES`, `STYLE_PATTERN`/`FONT_PATTERN`/`MARK_PATTERN` in `lib/dashboard-assets.js`)
-  at `/ui/design/…` and `/t/<tenantId>/design/…`, so the CSP's `font-src 'self'` holds; `style-src` keeps
-  `'unsafe-inline'` until S4. The state icons of `design/icons/` are copied into `STATE_ICONS` (`docs/app-icons.js`,
+  at `/ui/design/…` and `/t/<tenantId>/design/…`, so the CSP's `font-src 'self'` holds; since S4 `style-src` is
+  `'self'` too (below, "Components"). The state icons of `design/icons/` are copied into `STATE_ICONS` (`docs/app-icons.js`,
   `test/app-components.test.js` compares them). The first-run wizard is in the suite's look
   (S3b, below), and so are the pages around signing in (S3c): `lib/auth-pages.js` renders the sign-in page
   (`/auth/login` with the suite: work account first, GitHub second, the suite's marks as a decorative row, no
@@ -101,8 +101,8 @@ localhost.
 - Workflow actions are pinned to a full commit SHA with `# vX.Y.Z` (`test/workflows.test.js`); Dependabot
   (`.github/dependabot.yml`) bumps them monthly in one PR. Why: `design-docs/SECURITY.md`.
 - Workflows: `test.yml` (PR title check + root tests + actionlint in one job; a title edit re-checks only the title, a
-  description edit is skipped; actionlint is a release binary checked against a pinned SHA-256, bumped by hand) and `server-test.yml` on PRs (a newer push cancels the older run), `browser-test.yml` on PRs touching `docs/` or
-  `browser-test/`, `release.yml` on every merge to `main`, whose `verify` job is main's only test run
+  description edit is skipped; actionlint is a release binary checked against a pinned SHA-256, bumped by hand) and `server-test.yml` on PRs (a newer push cancels the older run), `browser-test.yml` on PRs touching `docs/`,
+  `browser-test/`, `server/ui/` or the server's page renderers, `release.yml` on every merge to `main`, whose `verify` job is main's only test run
   (both suites) and gates the tag. Each job bills at least a minute, so small steps share a job.
 
 ## Tests — `node:test`, not Jest
@@ -113,8 +113,13 @@ localhost.
   gitignored `test/.tmp-*` path removed in `after()`.
 - Frontend tests load `docs/app-*.js` into a `vm` context with a stub DOM, fixed clock and mocked `fetch`. The stub
   does not parse HTML, so tests assert on generated HTML strings; real layout (row-height equalization, scroll sync)
-  is checked in Chromium by `browser-test/` (its own `package.json` with `playwright` only, `node:test`,
-  `docs/index.html` over `file://` with `FALLBACK`; `CHROMIUM_PATH` picks a local browser). `test/frontend-load-order.test.js` loads every file in `docs/index.html` order. A view test's
+  is checked in Chromium by `browser-test/` (its own `package.json` with `playwright` and `axe-core` only, `node:test`,
+  `docs/index.html` over `file://` with `FALLBACK`; `CHROMIUM_PATH` picks a local browser). Its `accessibility.test.js`
+  (S4) serves every dashboard view and the server's sign-in, refused sign-in, invitation and status pages through
+  `page.route()` with the real header (`server/lib/content-security-policy.js`) and the server's allowlisted files
+  (`lib/dashboard-assets.js`) and renderers (`lib/auth-pages.js`, `lib/status-page.js`, which need no dependency):
+  nothing may be blocked by the policy, and axe-core (WCAG 2.0/2.1 A and AA) fails on a `serious` or `critical`
+  problem (the rest is printed). Settings and the wizard are not in it yet (S4b). `test/frontend-load-order.test.js` loads every file in `docs/index.html` order. A view test's
   `FILES` list must include `app-components`.
 
 ## Type discipline (plain JavaScript)
@@ -555,8 +560,9 @@ flag in `NODE_OPTIONS` or argv replaces it) and log one warning naming the flag 
   from its code with each environment's state, or Find flags files / Preview / Read from code for this repo. Admins
   get a Getting started checklist (`onboardingSteps()`); an empty dashboard links to it (`#setupBanner`); the
   menu's Workspace group with `#settingsLink` shows only in API mode. Every page and asset is
-  served with `DASHBOARD_HEADERS` (`web.js`), including a Content-Security-Policy with `script-src 'self'` (no inline
-  scripts; `server/test/content-security-policy.test.js` checks the sources).
+  served with `DASHBOARD_HEADERS` (`web.js`), including the Content-Security-Policy of `lib/content-security-policy.js`
+  with `script-src 'self'` and `style-src 'self'` (no inline scripts, no `<style>` and no style attribute;
+  `server/test/content-security-policy.test.js` checks the sources, `browser-test/accessibility.test.js` the pages).
 
 ## Dashboard data (what `GET /api/tenants/:id/dashboard-data` returns)
 
@@ -651,8 +657,11 @@ and workflow inputs are untrusted.
 returning `html`. Views compute data and call them; older view functions (`jiraStatusTagHtml`, `issueRowHtml`,
 `renderDeployCard`, …) are thin wrappers. New markup goes there (`test/app-components.test.js`). Every `href` built from
 data goes through `ExternalLink`, which links only `isSafeHttpsUrl()` (absolute `https://`, no user info) and shows
-anything else as text. No inline `<script>` or `on…=` attributes anywhere (the pages' Content-Security-Policy blocks
-them): behaviour goes on data attributes handled in `initDelegatedHandlers()` (`data-stop-click`,
+anything else as text. No inline `<script>`, `on…=` attributes, `<style>` or `style=` anywhere (the pages'
+Content-Security-Policy blocks them): a size from data goes on `data-w` (width in %) or `data-h` (height in px), which
+`applySizes()` (`app-html.js`, run on every added node by `watchSizes()`, started by `init()` and `initSettings()`)
+sets through the DOM; a colour or a fixed style is a class in `style.css`. A `div`/`span` named by its `title` (icons,
+bars) gets `aria-label` and `role="img"` from the tooltip code (`absorbTitle()` in `app-main.js`). Behaviour goes on data attributes handled in `initDelegatedHandlers()` (`data-stop-click`,
 `data-close-dialog`). Every `data-*`
 the components write is listed with its reader in `test/app-handlers-contract.test.js`, which also clicks the real
 handlers and checks the drift button's attributes against `openDriftModal()`'s parameters.

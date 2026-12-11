@@ -125,6 +125,38 @@ Testy: `server/test/local-mode.test.js`, `server/test/safe-fetch.test.js` (pętl
 nim; adresy prywatne, publiczny http, przekierowanie odrzucone), `server/test/pdi-connection.test.js` (Connect, ping
 i dostawa do lokalnego serwera http).
 
+## Content-Security-Policy bez `'unsafe-inline'` (S4)
+
+Każda strona i każdy plik serwowany przez usługę web ma nagłówek z `server/lib/content-security-policy.js`. Skrypty i
+style pochodzą tylko z plików tego serwera (`script-src 'self'`, `style-src 'self'`): przeglądarka blokuje skrypt
+wpisany w stronę, atrybut `on…=`, blok `<style>` i atrybut `style=`.
+
+### Przed czym to chroni
+
+Treść z Jiry, GitHuba i od nadawców flag (tytuły, nazwy, wiadomości commitów) trafia do znaczników przez szablon
+`html`, który ją ucieka. Gdyby gdzieś ucieczka zawiodła, wstrzyknięty znacznik nie uruchomi skryptu ani nie zmieni
+wyglądu strony stylem (np. nie przykryje przycisku fałszywym, nie ukryje ostrzeżenia, nie wyciągnie danych selektorem
+CSS z obrazkiem w tle). Do S4 `style-src` miał `'unsafe-inline'`, bo szerokości pasków i wysokości kolumn szły w
+atrybucie `style`.
+
+### Jak to działa
+
+Rozmiar wyliczony z danych idzie w `data-w` (szerokość w %) albo `data-h` (wysokość w px); `applySizes()` w
+`docs/app-html.js` ustawia go przez DOM (`el.style.width`), na co polityka pozwala, bo nie jest to styl wpisany w
+znaczniki. `watchSizes()` robi to dla każdego węzła dodanego do strony, przed narysowaniem. Kolory i stałe style to
+klasy w `style.css`.
+
+### Jak tego pilnujemy
+
+`server/test/content-security-policy.test.js` sprawdza źródła (strony, skrypty, które budują znaczniki, i strony
+renderowane przez serwer), a `browser-test/accessibility.test.js` ładuje dashboard i strony serwera w Chromium z tym
+samym nagłówkiem i nie dopuszcza żadnego naruszenia polityki.
+
+### Czego to nie załatwia
+
+Nie zastępuje uciekania treści: wstrzyknięty znacznik (np. link albo obrazek z `'self'`) nadal by się pokazał. Atrybut
+`data-w` z danych jest liczbą przyciętą do 0–100; tekst, który nie jest liczbą, jest pomijany.
+
 ## Do zrobienia ręcznie (ustawienia, nie kod)
 
 - Rulesety na tagi `v*` (blokada tworzenia, przesuwania i usuwania poza administratorami) i na `main` (blokada
