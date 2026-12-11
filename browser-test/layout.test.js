@@ -1,7 +1,8 @@
 // Layout of the dashboard in a real browser (Chromium through Playwright). The root tests load docs/app-*.js into a
 // stub DOM that does not lay anything out, so what depends on measured sizes is checked here: the matrix's
 // row-for-row alignment across the environment cards (equalizeComponentRowHeights) and the flags lists scrolled
-// together (syncFlagsScroll), plus every tab rendering without a script error and without a horizontal scrollbar.
+// together (syncFlagsScroll), every view of the menu rendering without a script error and without a horizontal
+// scrollbar, and the suite's shell (the menu, folded on a phone).
 // The page is docs/index.html over file://, so it shows the built-in FALLBACK sample data and fetches nothing.
 // Run: npm ci && npx playwright install chromium && npm test (in browser-test/). CHROMIUM_PATH picks another
 // Chromium binary, e.g. one installed system-wide.
@@ -13,7 +14,9 @@ const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
 
 const PAGE = pathToFileURL(path.join(__dirname, '..', 'docs', 'index.html')).href;
-const TABS = ['product', 'tech', 'notes', 'plan'];
+// ?pdi=1: the sample data with the pdi layer, so the Release plan is in the menu too.
+const PAGE_PDI = `${PAGE}?pdi=1`;
+const TABS = ['product', 'tech', 'history', 'notes', 'plan'];
 
 let browser;
 
@@ -25,15 +28,15 @@ after(async () => {
     await browser?.close();
 });
 
-/** A page on the given tab, with every script error and console error it reports. */
+/** A page on the given view of the menu (null: the default one), with every script error and console error it reports. */
 async function open(t, { tab = 'product', width = 1440, height = 900 } = {}) {
     const page = await browser.newPage({ viewport: { width, height } });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     t.after(() => page.close());
-    await page.goto(PAGE);
-    await page.click(`.tab[data-view="${tab}"]`);
+    await page.goto(PAGE_PDI);
+    if (tab) await page.click(`.nav-view[data-view="${tab}"]`);
     if (tab === 'tech') await page.waitForSelector('#matrix .comp-row');
     return { page, errors };
 }
@@ -93,7 +96,7 @@ test('scrolling one environment card\'s flags list scrolls the others to the sam
 
 for (const tab of TABS) {
     for (const width of [1440, 1024]) {
-        test(`the ${tab} tab renders without a script error or a horizontal scrollbar at ${width}px`, async (t) => {
+        test(`the ${tab} view renders without a script error or a horizontal scrollbar at ${width}px`, async (t) => {
             const { page, errors } = await open(t, { tab, width });
             await page.waitForTimeout(100);
             const { scrollWidth, clientWidth } = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth }));
@@ -102,3 +105,31 @@ for (const tab of TABS) {
         });
     }
 }
+
+test('the menu: the address names the view, a click on a matrix row opens its Deployment history', async (t) => {
+    const { page, errors } = await open(t, { tab: 'tech' });
+    assert.strictEqual(new URL(page.url()).hash, '#environments');
+    assert.strictEqual(await page.textContent('#viewTitle'), 'Environments');
+    await page.click('#matrix .env-card:last-child .comp-row');
+    assert.strictEqual(new URL(page.url()).hash, '#history');
+    assert.ok(await page.isVisible('#view-history #timeline'));
+    assert.strictEqual(await page.inputValue('#filterEnv'), 'prod');
+    assert.strictEqual(await page.getAttribute('.nav-view[data-view="history"]', 'aria-current'), 'page');
+
+    await page.goto(`${PAGE_PDI}#summary`);
+    await page.waitForTimeout(100);
+    assert.ok(await page.isVisible('#view-notes'), 'a link to a view opens it');
+    assert.strictEqual(await page.title(), 'DI Release — Delivery summary');
+    assert.deepStrictEqual(errors, []);
+});
+
+test('the menu folds on a phone: a button opens it, choosing a view closes it', async (t) => {
+    const { page, errors } = await open(t, { tab: null, width: 390, height: 844 });
+    assert.ok(!(await page.isVisible('.dis-menu .nav-view[data-view="tech"]')), 'folded');
+    await page.click('label.dis-menu-button');
+    assert.ok(await page.isVisible('.dis-menu .nav-view[data-view="tech"]'), 'open');
+    await page.click('.nav-view[data-view="tech"]');
+    assert.ok(await page.isVisible('#view-tech'));
+    assert.ok(!(await page.isVisible('.dis-menu .nav-view[data-view="tech"]')), 'folded again');
+    assert.deepStrictEqual(errors, []);
+});

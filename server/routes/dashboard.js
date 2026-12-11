@@ -1,4 +1,4 @@
-const { loadDashboardAssets, loadUiAssets, loadSuiteMenuAssets, loadDesignAssets, ASSET_PATTERN, FONT_PATTERN } = require('../lib/dashboard-assets');
+const { loadDashboardAssets, loadUiAssets, loadSuiteMarks, loadDesignAssets, ASSET_PATTERN, STYLE_PATTERN, FONT_PATTERN, MARK_PATTERN } = require('../lib/dashboard-assets');
 const { getSettings } = require('../lib/deployments');
 const { buildDashboardData } = require('../lib/dashboard-data');
 const { listPiIssues } = require('../lib/jira-sync');
@@ -54,8 +54,8 @@ function registerDashboardRoutes(app, ctx) {
 
     // The server's own pages: settings per tenant, and creating a first workspace.
     const uiAssets = loadUiAssets(UI_DIR, assets);
-    // The app switcher's stylesheet and the suite's marks (lib/dashboard-assets.js loadSuiteMenuAssets()).
-    const suiteMenu = loadSuiteMenuAssets(dashboardDir);
+    // The suite's marks for the app switcher (lib/dashboard-assets.js loadSuiteMarks()).
+    const suiteMenu = loadSuiteMarks(dashboardDir);
     for (const [name, asset] of suiteMenu.assets) uiAssets.set(name, asset);
     const sendUi = (reply, name) => {
         const page = uiAssets.get(name);
@@ -71,20 +71,25 @@ function registerDashboardRoutes(app, ctx) {
         await assertMemberOf(request.params.tenantId, request.user.id);
         return sendUi(reply, 'settings.html');
     });
-    // The suite's tokens and font, which style.css loads relative to itself (lib/dashboard-assets.js loadDesignAssets()).
+    // The suite's look, which style.css loads relative to itself, and the app's mark in the sidebar
+    // (lib/dashboard-assets.js loadDesignAssets()).
     const design = loadDesignAssets(dashboardDir);
     const sendDesign = (reply, name) => {
         const asset = design.get(name);
         if (!asset) return reply.code(404).send({ error: 'Not found' });
         return reply.headers({ ...DASHBOARD_HEADERS, 'content-type': asset.type }).send(asset.body);
     };
-    const fontParams = { type: 'object', required: ['font'], properties: { font: { type: 'string', pattern: FONT_PATTERN.source } } };
-    app.get('/ui/design/tokens.css', async (request, reply) => sendDesign(reply, 'tokens.css'));
-    app.get('/ui/design/fonts/:font', { schema: { params: fontParams } }, async (request, reply) => sendDesign(reply, `fonts/${request.params.font}`));
-    app.get('/t/:tenantId/design/tokens.css', { schema: { params: tenantParams } }, async (request, reply) => sendDesign(reply, 'tokens.css'));
-    app.get('/t/:tenantId/design/fonts/:font', {
-        schema: { params: { type: 'object', required: ['tenantId', 'font'], properties: { tenantId: UUID_PARAM, font: fontParams.properties.font } } },
-    }, async (request, reply) => sendDesign(reply, `fonts/${request.params.font}`));
+    const param = (pattern) => ({ type: 'string', pattern: pattern.source });
+    const params = (name, pattern, tenant) => ({
+        type: 'object', required: tenant ? ['tenantId', name] : [name],
+        properties: { ...(tenant ? { tenantId: UUID_PARAM } : {}), [name]: param(pattern) },
+    });
+    for (const prefix of ['/ui', '/t/:tenantId']) {
+        const tenant = prefix !== '/ui';
+        app.get(`${prefix}/design/:file`, { schema: { params: params('file', STYLE_PATTERN, tenant) } }, async (request, reply) => sendDesign(reply, request.params.file));
+        app.get(`${prefix}/design/fonts/:font`, { schema: { params: params('font', FONT_PATTERN, tenant) } }, async (request, reply) => sendDesign(reply, `fonts/${request.params.font}`));
+        app.get(`${prefix}/design/marks/:mark`, { schema: { params: params('mark', MARK_PATTERN, tenant) } }, async (request, reply) => sendDesign(reply, `marks/${request.params.mark}`));
+    }
     app.get('/ui/:asset', {
         schema: { params: { type: 'object', required: ['asset'], properties: { asset: { type: 'string', pattern: '^[a-z-]+\\.(js|css|svg)$' } } } },
     }, async (request, reply) => {

@@ -1,63 +1,62 @@
 <!DOCTYPE html>
-<html lang="pl">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>ShipScope — Deployment Tracker</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>DI Release — Environments</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="stylesheet" href="style.css">
 </head>
-<body>
-<div class="wrap">
-    <header>
-        <div class="brand">
-            <div class="mark">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg>
-            </div>
-            <div class="brand-text">
-                <span class="brand-name">ShipScope</span>
-                <span class="brand-sep">/</span>
-                <span class="brand-page">Deployment Tracker</span>
-            </div>
+<body class="dis-app">
+<!-- The suite's shell (dbqm45/pdi docs/plan-redesign-suity.md, S2): the menu on the canvas, the page in one white card.
+     The menu folds on a phone without script (the checkbox before .dis-sidebar__app). -->
+<div class="dis-shell">
+    <aside class="dis-sidebar">
+        <input type="checkbox" id="appMenu" class="dis-menu-toggle">
+        <div class="dis-sidebar__app">
+            <span class="dis-mark-tile" aria-hidden="true"><img src="design/marks/di-release.svg" alt=""></span>
+            <span class="dis-sidebar__app-text"><span class="dis-sidebar__app-name">DI Release</span><span class="dis-sidebar__app-code">ShipScope</span></span>
+            <label for="appMenu" class="dis-iconbtn dis-menu-button" title="Menu"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="dis-sr">Menu</span></label>
         </div>
-        <div class="header-right">
-            <div class="status-badge" id="statusBadge">
-                <svg class="status-badge-dot" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="7" fill="currentColor" fill-opacity="0.18"/><circle cx="7" cy="7" r="4" fill="currentColor"/></svg>
-                <span id="statusBadgeLabel">Loading…</span>
-                <span class="status-badge-time" id="statusBadgeTime"></span>
-            </div>
-            <div class="suite-apps" id="suiteApps" hidden></div>
-            <a class="settings-link" id="settingsLink" href="settings" title="Settings" aria-label="Settings" hidden>
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
-            </a>
+        <div class="dis-menu">
+            <div class="dis-ws"><span class="dis-ws__text"><span class="dis-ws__name" id="workspaceName">Sample workspace</span><span class="dis-ws__org" id="workspaceRole">Built-in preview data</span></span></div>
+            <nav class="dis-sidebar__group" aria-label="Release">
+                <div class="dis-sidebar__label">Release</div>
+                <a class="dis-snav nav-view" data-view="product" href="#status"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg><span class="dis-snav__label">Release status</span></a>
+                <a class="dis-snav nav-view" data-view="tech" href="#environments"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01"/></svg><span class="dis-snav__label">Environments</span></a>
+                <a class="dis-snav nav-view" data-view="history" href="#history"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="dis-snav__label">Deployment history</span></a>
+                <a class="dis-snav nav-view" data-view="plan" href="#plan"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M4 12h16M4 18h7"/><circle cx="17" cy="6" r="2"/><circle cx="14" cy="18" r="2"/></svg><span class="dis-snav__label">Release plan</span></a>
+                <a class="dis-snav nav-view" data-view="insights" href="#metrics" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 20v-6M12 20V6M18 20v-10"/></svg><span class="dis-snav__label">Flow metrics</span></a>
+                <a class="dis-snav nav-view" data-view="notes" href="#summary"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5"/><path d="M9 13h6M9 17h6"/></svg><span class="dis-snav__label">Delivery summary</span></a>
+            </nav>
+            <div class="dis-sidebar__rule workspace-nav" hidden></div>
+            <nav class="dis-sidebar__group workspace-nav" aria-label="Workspace" hidden>
+                <div class="dis-sidebar__label">Workspace</div>
+                <a class="dis-snav" id="settingsLink" href="settings#general"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="dis-snav__label">Settings</span></a>
+            </nav>
+            <div class="dis-sidebar__spacer"></div>
         </div>
-    </header>
+    </aside>
+    <main class="dis-main">
+        <div class="dis-page">
+            <header class="dis-topbar">
+                <div class="dis-crumbs"><span id="crumbWorkspace">Sample workspace</span><span class="dis-crumbs__sep">/</span><span class="dis-crumbs__here" id="crumbView">Environments</span></div>
+                <div class="dis-topbar__right">
+                    <div class="status-badge" id="statusBadge">
+                        <svg class="status-badge-dot" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="7" fill="currentColor" fill-opacity="0.18"/><circle cx="7" cy="7" r="4" fill="currentColor"/></svg>
+                        <span id="statusBadgeLabel">Loading…</span>
+                        <span class="status-badge-time" id="statusBadgeTime"></span>
+                    </div>
+                    <div class="suite-apps" id="suiteApps" hidden></div>
+                </div>
+            </header>
+            <div class="dis-content app-content">
 
     <p class="setup-banner" id="setupBanner" hidden>This workspace has no data yet. <a href="settings#getting-started">Finish setting it up →</a></p>
 
-    <div class="tabs-row">
-        <div class="tabs" role="tablist">
-            <button type="button" role="tab" class="tab active" data-view="product">
-                <svg class="tab-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>
-                <span>Product view</span><span class="tab-badge">PI</span>
-            </button>
-            <button type="button" role="tab" class="tab" data-view="tech">
-                <svg class="tab-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01"/></svg>
-                <span>Technical view</span>
-            </button>
-            <button type="button" role="tab" class="tab" data-view="notes">
-                <svg class="tab-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5"/><path d="M9 13h6M9 17h6"/></svg>
-                <span>Delivery summary</span>
-            </button>
-            <button type="button" role="tab" class="tab" data-view="plan">
-                <svg class="tab-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M4 12h16M4 18h7"/><circle cx="17" cy="6" r="2"/><circle cx="14" cy="18" r="2"/></svg>
-                <span>Release plan</span>
-            </button>
-            <button type="button" role="tab" class="tab" data-view="insights" style="display:none">
-                <svg class="tab-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 20v-6M12 20V6M18 20v-10"/></svg>
-                <span>Insights</span>
-            </button>
-        </div>
-        <div class="tabs-row-right">
+    <div class="view-head">
+        <h1 class="dis-h1 view-title" id="viewTitle">Environments</h1>
+        <div class="view-controls">
             <div class="ctrl-select" id="globalPiSelectWrap">
                 <label for="globalPiSelect">PI</label>
                 <select id="globalPiSelect"></select>
@@ -99,11 +98,11 @@
         </div>
 
         <div class="table-legend" title="Status shows whether the feature is actually visible to users — not just whether the code was deployed">
-            <span title="The feature is visible to users"><span class="legend-dot st-released"></span>Released</span>
-            <span title="Code is deployed, but the feature is not yet visible to users"><span class="legend-dot st-deployed"></span>Code deployed</span>
-            <span title="Partially visible — some components or environments already show it, others don’t yet"><span class="legend-dot st-partial"></span>Partial</span>
-            <span title="Feature held back — waiting on another, unfinished dependency"><span class="legend-dot st-dependency"></span>Dependency</span>
-            <span title="Not deployed to this environment yet"><span class="legend-dot st-none"></span>Not deployed</span>
+            <span class="status-pill st-released" title="The feature is visible to users"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Released</span>
+            <span class="status-pill st-deployed" title="Code is deployed, but the feature is not yet visible to users"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/></svg>Code deployed</span>
+            <span class="status-pill st-partial" title="Partially visible — some components or environments already show it, others don’t yet"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>Partial</span>
+            <span class="status-pill st-dependency" title="Feature held back — waiting on another, unfinished dependency"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5M12 17.5h.01"/></svg>Dependency</span>
+            <span class="status-pill st-none" title="Not deployed to this environment yet"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12h12"/></svg>Not deployed</span>
         </div>
 
         <div class="wi-table">
@@ -125,36 +124,7 @@
             <span title="The files of this environment's deployed commit differ from the earlier environment's (compared as git trees, minus the component's ignorable paths). Click for details."><svg viewBox="0 0 16 16" width="12" height="12" fill="none" aria-hidden="true"><path d="M8 2.3 14.3 13a1 1 0 0 1-.87 1.5H2.57A1 1 0 0 1 1.7 13L8 2.3Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M8 6.5v3.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><circle cx="8" cy="11.8" r="0.9" fill="currentColor"/></svg>"Diff to ENV" — files differ</span>
         </div>
         <div class="matrix" id="matrix"></div>
-        <div class="cols">
-            <div class="dh-panel">
-                <div class="dh-head">
-                    <div class="dh-title-wrap">
-                        <h2 class="dh-title">Deployment history</h2>
-                    </div>
-                    <div class="dh-controls">
-                        <div class="ctrl-select">
-                            <select id="filterComponent" aria-label="Service">
-                                <option value="">All services</option>
-                            </select>
-                        </div>
-                        <div class="ctrl-select">
-                            <select id="filterEnv" aria-label="Environment">
-                                <option value="">All stages</option>
-                            </select>
-                        </div>
-                        <div class="ctrl-select">
-                            <select id="filterDeployRange" aria-label="Date range">
-                                <option value="">All time</option>
-                                <option value="30">Last 30 days</option>
-                                <option value="60">Last 60 days</option>
-                                <option value="90" selected>Last 90 days</option>
-                            </select>
-                        </div>
-                        <button class="pv-clear" id="btnClearDeployFilters">Clear</button>
-                    </div>
-                </div>
-                <div class="dh-body" id="timeline"></div>
-            </div>
+        <div class="flags-section">
             <div class="panel">
                 <div class="panel-head">
                     <h2>Feature flags <span class="panel-head-note" id="flagsDivergeNote"></span></h2>
@@ -170,6 +140,38 @@
                 </div>
                 <div class="panel-body" id="flags"></div>
             </div>
+        </div>
+    </div>
+
+    <div class="view" id="view-history">
+        <div class="dh-panel">
+            <div class="dh-head">
+                <div class="dh-title-wrap">
+                    <h2 class="dh-title">Deployments, newest first</h2>
+                </div>
+                <div class="dh-controls">
+                    <div class="ctrl-select">
+                        <select id="filterComponent" aria-label="Service">
+                            <option value="">All services</option>
+                        </select>
+                    </div>
+                    <div class="ctrl-select">
+                        <select id="filterEnv" aria-label="Environment">
+                            <option value="">All stages</option>
+                        </select>
+                    </div>
+                    <div class="ctrl-select">
+                        <select id="filterDeployRange" aria-label="Date range">
+                            <option value="">All time</option>
+                            <option value="30">Last 30 days</option>
+                            <option value="60">Last 60 days</option>
+                            <option value="90" selected>Last 90 days</option>
+                        </select>
+                    </div>
+                    <button class="pv-clear" id="btnClearDeployFilters">Clear</button>
+                </div>
+            </div>
+            <div class="dh-body" id="timeline"></div>
         </div>
     </div>
 
@@ -225,6 +227,9 @@
             <div class="panel-body" id="chartRollbackDrift"></div>
         </div>
     </div>
+            </div>
+        </div>
+    </main>
 </div>
 
 <!-- Classic scripts, not ES modules: they share one global scope and still load over file:// (ES modules don't).

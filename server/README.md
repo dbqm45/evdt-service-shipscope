@@ -474,8 +474,8 @@ organization. The list comes from the identity service, `GET <issuer origin>/api
 with a client_credentials token of the `SUITE_CLIENT_ID` client (default `di-release`), whose service account needs the
 role `di-identity:applications-reader` (di-identity's `configure` gives it to the suite's confidential clients). Nothing
 else to set. When the identity service cannot answer, the page shows no menu and the web service logs
-`suite applications list unavailable` with the reason (never a token). The look is the pinned copy in `docs/design/`,
-served as `/ui/suite-menu.css` and `/ui/mark-<id>.svg`.
+`suite applications list unavailable` with the reason (never a token). The look is the pinned copy in `docs/design/`
+(`components.css`, which every page imports, and the marks at `/ui/mark-<id>.svg`).
 
 ## Running locally
 

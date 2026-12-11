@@ -30,7 +30,7 @@ function loadApp({ fetchImpl, storageThrows, loc } = {}) {
         console, URLSearchParams, Math, Map, Set, Promise, Date: FakeDate, location: loc || { search: '' },
         localStorage: { getItem: () => null, setItem(k, v) { if (storageThrows) throw new Error('quota'); stored[k] = v; } },
         fetch: fetchImpl || (() => Promise.reject(new Error('no network'))),
-        document: { documentElement: stubElement(), getElementById: id => boxes[id] || (boxes[id] = stubElement()) },
+        document: { documentElement: stubElement(), getElementById: id => boxes[id] || (boxes[id] = stubElement()), querySelectorAll: sel => (sel === '.workspace-nav' ? [boxes.workspaceRule ||= stubElement({ hidden: true }), boxes.workspaceNav ||= stubElement({ hidden: true })] : []) },
     };
 
     vm.createContext(ctx);
@@ -107,17 +107,18 @@ test('effectiveFlagState prefers runtime-be, then build, else null', () => {
     assert.equal(run('JSON.stringify(effectiveFlagState({build:{enabled:true},"runtime-be":{enabled:false}}))'), '{"enabled":false,"source":"runtime-be"}');
 });
 
-test('date/time formatters with a fixed clock', () => {
+test('date/time formatters with a fixed clock: en-GB as in the whole suite (W9), a 24-hour clock', () => {
     const { run } = loadApp();
     const iso = new Date(2026, 9, 9, 8, 5, 0).toISOString();
 
-    assert.match(run(`fmtDateShort("${iso}")`), /09\.10\.2026/);
-    assert.match(run(`fmtTime("${iso}")`), /08:05/);
+    assert.equal(run(`fmtDateShort("${iso}")`), '9 Oct 2026');
+    assert.equal(run(`fmtTime("${iso}")`), '08:05');
+    assert.equal(run(`fmtTime("${new Date(2026, 9, 9, 14, 5, 0).toISOString()}")`), '14:05');
     assert.equal(run(`dayKey("${iso}")`), '2026-9-9');
 
-    assert.match(run(`dayHeadLabel("${iso}")`), /^Today · Friday, 09\.10\.2026$/);
-    assert.match(run(`dayHeadLabel("${new Date(2026, 9, 8, 9).toISOString()}")`), /^Yesterday · Thursday, 08\.10\.2026$/);
-    assert.match(run(`dayHeadLabel("${new Date(2026, 8, 1, 9).toISOString()}")`), /^Tuesday, 01\.09\.2026$/);
+    assert.equal(run(`dayHeadLabel("${iso}")`), 'Today · Friday, 9 Oct 2026');
+    assert.equal(run(`dayHeadLabel("${new Date(2026, 9, 8, 9).toISOString()}")`), 'Yesterday · Thursday, 8 Oct 2026');
+    assert.match(run(`dayHeadLabel("${new Date(2026, 8, 1, 9).toISOString()}")`), /^Tuesday, 1 Sept? 2026$/);
 });
 
 test('relTime buckets', () => {
@@ -222,6 +223,7 @@ test('API mode: one request to the tenant API, live badge with the last sync tim
             deployments: [{ id: 'gh-1', component: 'web', environment: 'prod', status: 'success' }],
             componentsOrder: [{ name: 'web' }],
             lastSyncedAt: '2026-10-09T05:30:00Z',
+            workspace: { name: 'Acme <ops>', role: 'member' },
         });
     };
     const { boxes, run } = loadApp({ fetchImpl, loc: apiLocation() });
@@ -235,6 +237,11 @@ test('API mode: one request to the tenant API, live badge with the last sync tim
     assert.equal(boxes.statusBadgeLabel.textContent, 'Live');
     assert.match(boxes.statusBadgeTime.textContent, /^synced \d\d:\d\d · source: ShipScope API$/);
     assert.equal(boxes.settingsLink.hidden, false, 'the server\'s settings page is linked');
+    assert.equal(boxes.workspaceNav.hidden, false, 'the menu\'s Workspace group shows on the server');
+    assert.equal(boxes.workspaceRule.hidden, false);
+    assert.equal(boxes.workspaceName.textContent, 'Acme <ops>', 'textContent: never parsed as HTML');
+    assert.equal(boxes.crumbWorkspace.textContent, 'Acme <ops>');
+    assert.equal(boxes.workspaceRole.textContent, 'Member');
     assert.equal(boxes.setupBanner.hidden, true, 'data: no "finish setting up" banner');
 });
 

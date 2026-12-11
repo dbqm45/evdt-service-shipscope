@@ -27,14 +27,15 @@ prints the link to open; on the first run it asks you to click once to create th
 
 ## What it shows
 
-Two views, both reading the same underlying data:
+Views in the suite's menu, all reading the same underlying data (the two main ones below; also Release plan, Flow
+metrics and Delivery summary):
 
-- **Product view (PI)** — Jira Epics, Stories, and Tasks grouped by Program Increment, each with a
+- **Release status** (`#status`, by PI) — Jira Epics, Stories, and Tasks grouped by Program Increment, each with a
   per-environment release status: **Not deployed** / **Deployed (hidden)** / **Released** / **Partial**, plus
   Jira dependency blockers that would prevent a safe release to production.
-- **Technical view** — a component-by-environment matrix showing what is deployed where, each flag's state,
-  and environment drift; a combined deployment and flag-change timeline (trigger type, duration, links,
-  rollback detection, full flag history); and a flags list running three additional checks not found in a
+- **Environments** (`#environments`) — a component-by-environment matrix showing what is deployed where, each flag's
+  state, and environment drift; **Deployment history** (`#history`), a combined deployment and flag-change timeline
+  (trigger type, duration, links, rollback detection, full flag history); and a flags list running three additional checks not found in a
   plain flag dashboard — **blast radius**, **build versus runtime-be divergence**, and **stale flags** —
   made possible by also incorporating Jira ticket status.
 

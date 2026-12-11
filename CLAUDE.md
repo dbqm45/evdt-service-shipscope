@@ -73,15 +73,18 @@ localhost.
 - `scripts/` holds only tooling: the release scripts (`release.js`, `release-notes.js`, `check-commit-message.js`,
   `lib/conventional.js`, `lib/json-file.js`), the module-boundary check and `sync-design.js` (below).
 - `docs/design/` is a pinned copy of the suite's look (dbqm45/di-contract `design/`: tokens, `dis-*` components, the
-  applications' marks, the grid icon, the Inter fonts), never edited here: `scripts/design-pin.json` names the commit,
+  applications' marks, the state, menu and grid icons, the Inter fonts), never edited here: `scripts/design-pin.json` names the commit,
   `node scripts/sync-design.js sync|check [--source DIR]` copies or compares it (`test/sync-design.test.js`; the Tests
   workflow runs `check`). The look is the suite's, light only (S1 of the redesign): `docs/style.css` starts with
-  `@import url("design/tokens.css")` and Inter's `@font-face`, its `:root` maps ShipScope's variables onto the tokens
+  `@import url("design/tokens.css")`, then `design/components.css` (the shared `dis-*` classes, S2) and Inter's
+  `@font-face`, its `:root` maps ShipScope's variables onto the tokens
   (no colour written out there) and never redefines the shared names `--muted`, `--ok`, `--font-mono`; no dark theme,
-  no theme switch and no font host. The server serves `tokens.css` and the two woff2 files (`DESIGN_FILES`,
-  `FONT_PATTERN` in `lib/dashboard-assets.js`) at `/ui/design/…` and `/t/<tenantId>/design/…`, so the CSP's
-  `font-src 'self'` holds; `style-src` keeps `'unsafe-inline'` until S4. The app switcher (below) also uses it.
-  Not yet: `GET /status` keeps its own inline style.
+  no theme switch and no font host. The server serves `tokens.css`, `components.css`, the two woff2 files and
+  `marks/di-release.svg` (`DESIGN_FILES`, `STYLE_PATTERN`/`FONT_PATTERN`/`MARK_PATTERN` in `lib/dashboard-assets.js`)
+  at `/ui/design/…` and `/t/<tenantId>/design/…`, so the CSP's `font-src 'self'` holds; `style-src` keeps
+  `'unsafe-inline'` until S4. The state icons of `design/icons/` are copied into `STATE_ICONS` (`docs/app-icons.js`,
+  `test/app-components.test.js` compares them). Not yet: `GET /status`, `/start` and the invitation page keep their
+  own look (S3).
 - `server/` is a separate dependency boundary: its own `package.json`, `node_modules/` (gitignored) and `test/`.
   Root `npm test` never runs `server/test/`. Run `npm install && npm test` inside `server/` (real-Postgres tests need
   `TEST_DATABASE_URL`, see `server/README.md`).
@@ -213,9 +216,8 @@ flag in `NODE_OPTIONS` or argv replaces it) and log one warning naming the flag 
   throws. `GET /api/tenants/:tenantId/suite-apps` (member) gives the workspace's linked organization's list for a person
   signed in through the suite (`getSessionUser()` returns `suiteSub`), each with `mark` (`/ui/mark-<id>.svg` from
   `docs/design/marks/`), else `{ apps: null }`. `docs/app-switcher.js` (dashboard and settings, `/ui/app-switcher.js`)
-  shows it in `#suiteApps` only in API mode, and only then links `/ui/suite-menu.css` (`loadSuiteMenuAssets()`: the
-  copy's tokens scoped to `.dis-switcher`, since `--muted`/`--ok`/`--font-mono` are also ShipScope's, then its
-  components) (`server/test/suite-apps.test.js`, `test/app-switcher.test.js`).
+  shows it in `#suiteApps` (the top bar) only in API mode; its classes come with `components.css`, which every page
+  imports, and the marks through `loadSuiteMarks()` (`server/test/suite-apps.test.js`, `test/app-switcher.test.js`).
 - **Tenants and members (FR-002/003)** — `lib/tenants.js`; invitation links (`lib/invitations.js`: one-time hashed
   tokens, single-use claim by conditional `UPDATE`, last-admin guard). `GET /invitations/:token` answers HTML (a
   page with a Join button, `ui/invite.html`) to browsers and JSON to other clients.
@@ -528,14 +530,16 @@ flag in `NODE_OPTIONS` or argv replaces it) and log one warning naming the flag 
   `docs/app-html.js`). `settings.js` is a classic script on `html` with pure `render*` pages and `data-action`
   buttons/forms calling the JSON routes (which enforce roles), tested in `server/test/settings-ui.test.js`. One page
   at a time by hash (`PAGES`, `pageFromHash()`: `#general`, `#members`, `#github`, `#jira`, `#flags`, `#sources`,
-  `#pdi`, `#danger` for admins, `#getting-started`; old `#workspace` = General), beside a sidebar (`renderSidebar()`: the
-  workspace, the pages with counts, amber/red when a checklist step waits on the admin or has a problem, and the
-  admins' Setup card). GitHub lists installations as cards and tracked repositories as a table; "Track repository"
+  `#pdi`, `#danger` for admins, `#getting-started`; old `#workspace` = General), in the suite's shell like the dashboard
+  (`dis-shell`, the menu `renderSidebar()` in `#settingsSidebar`: the workspace, the dashboard's views
+  (`RELEASE_VIEWS`, `./#status` …, Release plan only with pdi, Flow metrics only with Insights), the pages by group with
+  `dis-count` counts, amber/red when a checklist step waits on the admin or has a problem, and the admins' Setup card;
+  the top bar's crumbs end in `pageLabel()`, the tab title is "DI Release — <page>"). GitHub lists installations as cards and tracked repositories as a table; "Track repository"
   opens a picker over every installation's repositories, the pencil opens a row's card (`RepoFlagsCard()` below its
   form): version file, drift, its GitHub environments' map, whether it has flags, and its flags — the sources read
   from its code with each environment's state, or Find flags files / Preview / Read from code for this repo. Admins
   get a Getting started checklist (`onboardingSteps()`); an empty dashboard links to it (`#setupBanner`); the
-  header's `#settingsLink` (a gear icon after the status badge) shows only in API mode. Every page and asset is
+  menu's Workspace group with `#settingsLink` shows only in API mode. Every page and asset is
   served with `DASHBOARD_HEADERS` (`web.js`), including a Content-Security-Policy with `script-src 'self'` (no inline
   scripts; `server/test/content-security-policy.test.js` checks the sources).
 
@@ -641,11 +645,23 @@ handlers and checks the drift button's attributes against `openDriftModal()`'s p
 **Data loading.** Under `/t/<tenantId>/` `loadData()` reads the dashboard-data endpoint, then one increment's
 issues (`loadJiraIssuesForPi()`); never more than one increment in memory (`state.jiraIssues`, `state.selectedPi`).
 Anywhere else it returns `FALLBACK` (badge "Sample") without any request. Jira links: `jiraIssueUrl(key)`
-(`app-core.js`) uses `state.jiraBrowseUrl`; `null` (no Jira connected, or the sample data) shows keys unlinked. Dates use `pl-PL`, except the Insights
-rollbacks/drift chart axis (`en-US`).
+(`app-core.js`) uses `state.jiraBrowseUrl`; `null` (no Jira connected, or the sample data) shows keys unlinked. Pages are
+`lang="en"` and dates are British English (`DATE_LOCALE` = `en-GB`: "10 Dec 2026, 14:05", 24 h), Settings too.
 
-**Global controls.** One PI `<select>` (`initGlobalPiSelect()`) in the tabs row serves Product view, Delivery summary
-and Insights (hidden on Technical view). Options come from `index.json` with the server's `currentPi()` marked; a
+**The shell and the menu** (S2 of the suite's redesign, R1). `docs/index.html` is the suite's `dis-shell`: a sidebar
+(the "DI Release / ShipScope" tile, the workspace, the views as `a.dis-snav.nav-view[data-view]`, and in API mode the
+Workspace group with Settings; folded on a phone by the `#appMenu` checkbox, no script) and one white card with the top
+bar (crumbs `#crumbWorkspace` / `#crumbView`, the status badge, `#suiteApps`) and the view's title `#viewTitle`. Views
+and their addresses (`VIEWS`, `viewFromHash()`, `showView()` in `app-main.js`): Release status `#status` (product),
+Environments `#environments` (tech, the default), Deployment history `#history`, Release plan `#plan` (only with
+pdi), Flow metrics `#metrics` (Insights, only when on), Delivery summary `#summary` (notes); a view that is off falls
+back to the default (`usableView()`, `settleView()`). The tab title is "DI Release — <view>". The dashboard data's
+`workspace` (`{ name, role }`) fills the workspace block and the crumb (`showWorkspace()`). State pills
+(`StatusPill`) carry the state's icon before the word (`PILL_STATE`: released ok, deployed progress, partial
+waiting, dependency problem, none neutral), the legend too.
+
+**Global controls.** One PI `<select>` (`initGlobalPiSelect()`) beside the view's title serves Release status (Product
+view), Delivery summary and Flow metrics (hidden on Environments, Deployment history and Release plan). Options come from `index.json` with the server's `currentPi()` marked; a
 change refetches the shard behind a "latest request wins" check, refreshes the Product/Delivery summary filter options
 and re-renders. `currentPi()` (the org's active PI) and `state.selectedPi` (what the user browses) are different
 things. `#filterSprint` (next to it, shown only on Product view) narrows to "All sprints", the current sprint
@@ -674,12 +690,14 @@ deploy `d21` under `EVP-4288`) exercises the ghost-flag and open-bug badges in t
 whose code reached them; `ocppDeviationBadgeUiEnabled` (on in the back-office frontend on QA) the red "frontend on,
 backend off" warning on EBO-16702.
 
-**Technical view.** Summary cards, the component × env matrix (`app-technical-matrix.js`), Deployment history
-(`app-technical-timeline.js`) and the flags list (`app-technical-flags.js`). Matrix rows have `min-height: 70px`
+**Technical view** (Environments) and **Deployment history.** Summary cards, the component × env matrix
+(`app-technical-matrix.js`) and the flags list (`app-technical-flags.js`); Deployment history
+(`app-technical-timeline.js`) is its own view (`#view-history`). Matrix rows have `min-height: 70px`
 and `10px 12px` padding; after each render, every component's rows across the three env cards are snapped to the
 tallest (no re-measure on resize). An env card shows only "Diff to ENV" (`driftNotesHtml()`); `openDriftModal()`
 shows the file diff, the Git history counts and "What this does not show". The timeline defaults to "Last 90 days"
-(`filterDeployRange`, display-only, unrelated to retention); clicking a deployment in the matrix clears it.
+(`filterDeployRange`, display-only, unrelated to retention); clicking a deployment in the matrix clears it and opens
+Deployment history.
 The flags panel uses `issueStatusIndex` for `flagBlastRadius()`/`flagStaleWarning()` (`STALE_FLAG_DAYS` = 60).
 
 **Delivery summary** (always on; the code keeps the old name: `app-release-notes.js`,

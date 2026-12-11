@@ -36,9 +36,13 @@ test('Tag: plain, titled and icon variants', () => {
     assert.match(run(`Tag({ text: 'x', cls: 'c', icon: ICONS.flag })`), /^<span class="tag tag-flagged c"><svg/);
 });
 
-test('StatusPill: plain, or outlined in red with a warning icon for "FE on, BE off"; IssueBreakdown lists the warnings', () => {
-    assert.equal(run(`StatusPill({ cls: 'st-released', label: 'Released', title: 'T' })`), '<span class="status-pill st-released" title="T">Released</span>');
-    assert.match(run(`StatusPill({ cls: 'st-partial', label: 'Partial', title: '<x>', alert: true })`), /^<span class="status-pill st-partial status-pill-alert" title="&lt;x&gt;">Partial<svg/);
+test('StatusPill: the state\'s icon and word, plain, or outlined in red with a warning icon for "FE on, BE off"; IssueBreakdown lists the warnings', () => {
+    // Never a colour alone (the suite's rule 3): each state's icon, then its word.
+    assert.equal(run(`StatusPill({ cls: 'st-released', label: 'Released', title: 'T' })`), `<span class="status-pill st-released" title="T">${run('STATE_ICONS.ok')}Released</span>`);
+    for (const [cls, state] of [['st-deployed', 'progress'], ['st-partial', 'waiting'], ['st-dependency', 'problem'], ['st-none', 'neutral'], ['st-unknown', 'neutral']]) {
+        assert.ok(run(`StatusPill({ cls: '${cls}', label: 'L', title: '' })`).includes(`${run(`STATE_ICONS.${state}`)}L`), cls);
+    }
+    assert.match(run(`StatusPill({ cls: 'st-partial', label: 'Partial', title: '<x>', alert: true })`), /^<span class="status-pill st-partial status-pill-alert" title="&lt;x&gt;"><svg[^>]*>.*<\/svg>Partial<svg/);
     const breakdown = run(`IssueBreakdown({ issueKey: 'K-1', rows: [], noFlagReason: 'r', mismatch: ['PROD: <web> has it on, but api has its flag off'] })`);
     assert.match(breakdown, /breakdown-row breakdown-alert.*Frontend on, backend off.*PROD: &lt;web&gt; has it on, but api has its flag off/s);
     assert.doesNotMatch(run(`IssueBreakdown({ issueKey: 'K-1', rows: [], noFlagReason: 'r' })`), /breakdown-alert/);
@@ -116,4 +120,17 @@ test('FlagStateText maps kind to label and class', () => {
 test('DeployChips returns nothing without issues or flags', () => {
     assert.equal(run(`DeployChips({ issues: [], flagBadges: {} })`), '');
     assert.match(run(`DeployChips({ issues: [{ key: 'A-1', href: '/A-1' }], flagBadges: { f: true } })`), /issue-badge.*rf-on/s);
+});
+
+test('STATE_ICONS draws the suite\'s five state icons exactly as the pinned copy has them (docs/design/icons/)', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    for (const state of ['ok', 'progress', 'waiting', 'problem', 'neutral']) {
+        const file = fs.readFileSync(path.join(__dirname, '..', 'docs', 'design', 'icons', `${state}.svg`), 'utf8');
+        const shapes = /<svg[^>]*>([\s\S]*)<\/svg>/.exec(file)[1].trim();
+        const drawn = String(run(`STATE_ICONS.${state}`));
+        assert.ok(drawn.includes(`>${shapes}</svg>`), state);
+        assert.match(drawn, /stroke="currentColor"/, `${state} takes the pill's colour`);
+        assert.match(drawn, /aria-hidden="true"/, `${state}: the word says it`);
+    }
 });

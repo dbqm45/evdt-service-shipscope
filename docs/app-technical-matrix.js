@@ -98,6 +98,10 @@ function buildComponentRow(comp, env){
         // jumping here from the matrix can never land on an empty "No activity" list.
         document.getElementById('filterDeployRange').value = '';
         resetDeployPagination();
+        // The history is a view of its own (Deployment history in the menu): open it on that service and stage.
+        if (typeof showView === 'function') {
+            showView('history');
+        }
     };
 
     return row;

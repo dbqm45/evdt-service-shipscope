@@ -1,17 +1,53 @@
+/** The views in the menu (dbqm45/pdi docs/plan-redesign-suity.md, decision R1): view id (`#view-<id>`) -> the address
+ *  hash and the name the menu, the page title and the top bar show. */
+const VIEWS = Object.freeze({
+    product: { hash: 'status', title: 'Release status' },
+    tech: { hash: 'environments', title: 'Environments' },
+    history: { hash: 'history', title: 'Deployment history' },
+    plan: { hash: 'plan', title: 'Release plan' },
+    insights: { hash: 'metrics', title: 'Flow metrics' },
+    notes: { hash: 'summary', title: 'Delivery summary' },
+});
+
+/** The view an address hash names (`#environments` -> 'tech'), else null. */
+function viewFromHash(hash){
+    const name = String(hash || '').replace(/^#/, '');
+    const found = Object.keys(VIEWS).find((view) => VIEWS[view].hash === name);
+    return found || null;
+}
+
 function switchToTab(view){
-    document.querySelectorAll('.tab').forEach(t=> t.classList.remove('active'));
+    document.querySelectorAll('.nav-view').forEach(t=> {
+        t.classList.remove('is-active');
+        t.removeAttribute('aria-current');
+    });
     document.querySelectorAll('.view').forEach(v=> v.classList.remove('active'));
-    document.querySelector(`.tab[data-view="${view}"]`).classList.add('active');
+    const link = document.querySelector(`.nav-view[data-view="${view}"]`);
+    link.classList.add('is-active');
+    link.setAttribute('aria-current', 'page');
     document.getElementById('view-' + view).classList.add('active');
-    // Technical view has nothing scoped per-PI (component × environment matrix, deployment timeline, flat
-    // flag list) — the global PI selector would be a dead control there, so it's hidden rather than shown
-    // but inert.
+    const title = VIEWS[view].title;
+    document.getElementById('viewTitle').textContent = title;
+    document.getElementById('crumbView').textContent = title;
+    document.title = `DI Release — ${title}`;
+    // Environments and Deployment history have nothing scoped per-PI (component × environment matrix, deployment
+    // timeline, flat flag list) — the global PI selector would be a dead control there, so it's hidden rather than
+    // shown but inert.
     // Release plan spans increments too: lines are read from every synced issue, not one PI.
-    document.getElementById('globalPiSelectWrap').style.display = view === 'tech' || view === 'plan' ? 'none' : '';
-    // The Sprint scope control only ever affects Product view (issuesInSprintScope() is read by
+    document.getElementById('globalPiSelectWrap').style.display = view === 'tech' || view === 'history' || view === 'plan' ? 'none' : '';
+    // The Sprint scope control only ever affects Release status (issuesInSprintScope() is read by
     // piWorkItemCounts()/renderIssues() alone — see CLAUDE.md's Frontend section) — unlike the PI
-    // selector, which Release Notes and Insights also read. Shown only there, same reasoning as above.
+    // selector, which Delivery summary and Flow metrics also read. Shown only there, same reasoning as above.
     document.getElementById('sprintSelectWrap').style.display = view === 'product' ? '' : 'none';
+}
+
+/** Shows a view and puts its hash in the address (a link to it then opens it), without a history entry per click. */
+function showView(view){
+    const hash = `#${VIEWS[view].hash}`;
+    if (location.hash !== hash && typeof history !== 'undefined' && history.replaceState) {
+        history.replaceState(null, '', hash);
+    }
+    switchToTab(view);
 }
 
 /**
@@ -89,30 +125,70 @@ function initDelegatedHandlers(){
 /** Shows Insights when the workspace turned it on; without a connection with pdi the pdi layer's tab and charts are not
  *  shown at all (design-docs/PDI-GATE-PLAN.pl.md). */
 function applyCapabilities(){
-    // Insights is the workspace's choice; its tab stays hidden (index.html) until the data says so.
-    document.querySelector('.tab[data-view="insights"]').style.display = insightsOn() ? '' : 'none';
-    if (pdiLayerOn()) {
-        return;
-    }
-    const planTab = document.querySelector('.tab[data-view="plan"]');
-    if (planTab) {
-        planTab.hidden = true;
-    }
-    ['chartIntentLeadTime', 'chartReportLeadTime'].forEach(id => {
-        const panel = document.getElementById(id);
-        const box = panel && panel.closest ? panel.closest('.panel') : null;
-        if (box) {
-            box.hidden = true;
+    // Insights (Flow metrics) is the workspace's choice; its menu item stays hidden (index.html) until the data says so.
+    document.querySelector('.nav-view[data-view="insights"]').hidden = !insightsOn();
+    if (!pdiLayerOn()) {
+        const planTab = document.querySelector('.nav-view[data-view="plan"]');
+        if (planTab) {
+            planTab.hidden = true;
         }
-    });
+        ['chartIntentLeadTime', 'chartReportLeadTime'].forEach(id => {
+            const panel = document.getElementById(id);
+            const box = panel && panel.closest ? panel.closest('.panel') : null;
+            if (box) {
+                box.hidden = true;
+            }
+        });
+    }
+    settleView();
 }
 
-function initTabs(){
-    switchToTab(DEFAULT_VIEW);
+/** Whether the menu shows this view now (Flow metrics and Release plan depend on the data). */
+function usableView(view){
+    const link = view && document.querySelector(`.nav-view[data-view="${view}"]`);
+    return Boolean(link && !link.hidden);
+}
 
-    document.querySelectorAll('.tab').forEach(tab=>{
-        tab.onclick = ()=> switchToTab(tab.dataset.view);
+/** Once the data says which views exist: the address's view if it has just appeared, the default one if the shown view
+ *  has just gone. */
+function settleView(){
+    const wanted = viewFromHash(location.hash);
+    const active = document.querySelector('.nav-view.is-active');
+    if (wanted && usableView(wanted) && !(active && active.dataset.view === wanted)) {
+        switchToTab(wanted);
+    } else if (active && active.hidden) {
+        showView(DEFAULT_VIEW);
+    }
+}
+
+/** The view on load: the address's hash when it names a shown view, else DEFAULT_VIEW; a click on a menu item or a
+ *  changed hash (back, a pasted link) shows its view. */
+function initTabs(){
+    const usable = usableView;
+    const fromHash = viewFromHash(location.hash);
+    showView(usable(fromHash) ? fromHash : DEFAULT_VIEW);
+
+    document.querySelectorAll('.nav-view').forEach(link=>{
+        link.onclick = (e)=> {
+            if (e && e.preventDefault) {
+                e.preventDefault();
+            }
+            showView(link.dataset.view);
+            // On a phone the menu is folded open by its checkbox: close it once a view is chosen.
+            const toggle = document.getElementById('appMenu');
+            if (toggle) {
+                toggle.checked = false;
+            }
+        };
     });
+    if (typeof window !== 'undefined' && window.addEventListener) {
+        window.addEventListener('hashchange', () => {
+            const view = viewFromHash(location.hash);
+            if (usable(view)) {
+                switchToTab(view);
+            }
+        });
+    }
 }
 
 /**

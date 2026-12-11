@@ -212,7 +212,7 @@ test('settings page: the hash picks the page; old links and members land somewhe
     assert.strictEqual(page('#nope', false, false), 'general');
 });
 
-test('settings page: the sidebar -- pages by group with counts, the open one marked, the Setup card for admins', () => {
+test('settings page: the menu (the suite\'s shell) -- the dashboard\'s views, the pages by group with counts, the open one marked, the Setup card for admins', () => {
     const steps = [
         { id: 'github-app', state: 'done', optional: false, title: 'Install the GitHub App', href: '#github', cta: null },
         { id: 'deployments', state: 'waiting', optional: false, title: 'First deployments arrive', href: null, cta: null },
@@ -221,12 +221,20 @@ test('settings page: the sidebar -- pages by group with counts, the open one mar
         { id: 'team', state: 'unavailable', optional: true, title: 'Off', href: null, cta: null },
     ];
     const admin = str(ui.renderSidebar({ page: 'github', tenant: { name: 'eMobility <Sparks>', role: 'admin' }, admin: true, counts: { members: 3, github: 6, jira: 1, sources: 2 }, steps }));
-    assert.match(admin, /<span class="settings-avatar">ES<\/span>/);
-    assert.match(admin, /<strong>eMobility &lt;Sparks&gt;<\/strong><span>You are admin · 3 members<\/span>/);
-    assert.match(admin, /href="#github" class="settings-nav-item active" aria-current="page">[\s\S]*?<span class="settings-count">6<\/span>/, 'waiting on GitHub, not on the admin: a plain count');
-    assert.match(admin, /href="#jira"[\s\S]*?<span class="settings-count warn">1<\/span>/, 'a step waiting on the admin');
-    assert.match(admin, /href="#sources"[\s\S]*?<span class="settings-count fail">2<\/span>/);
-    assert.match(admin, /href="#flags" class="settings-nav-item" >[\s\S]*?Flags<\/span><\/a>/, 'no count before the list is loaded');
+    assert.match(admin, /<span class="settings-avatar" aria-hidden="true">ES<\/span>/);
+    assert.match(admin, /<span class="dis-ws__name">eMobility &lt;Sparks&gt;<\/span><span class="dis-ws__org">You are admin · 3 members<\/span>/);
+    assert.match(admin, /href="#github" class="dis-snav is-active" aria-current="page">[\s\S]*?<span class="dis-count settings-count">6<\/span>/, 'waiting on GitHub, not on the admin: a plain count');
+    assert.match(admin, /href="#jira"[\s\S]*?<span class="dis-count settings-count warn">1<\/span>/, 'a step waiting on the admin');
+    assert.match(admin, /href="#sources"[\s\S]*?<span class="dis-count settings-count fail">2<\/span>/);
+    assert.match(admin, /href="#flags" class="dis-snav" >[\s\S]*?Flags<\/span><\/a>/, 'no count before the list is loaded');
+    // The dashboard's views come first (the same menu as the dashboard's); Release plan and Flow metrics only when on.
+    const release = (html) => [...html.matchAll(/<a class="dis-snav" href="\.\/#(\w+)">/g)].map((m) => m[1]);
+    assert.deepStrictEqual(release(admin), ['status', 'environments', 'history', 'summary']);
+    assert.ok(admin.indexOf('./#status') < admin.indexOf('href="#general"'), 'the views before the settings pages');
+    const all = str(ui.renderSidebar({ page: 'github', tenant: { name: 'A', role: 'admin' }, admin: true, counts: {}, steps, release: { pdi: true, insights: true } }));
+    assert.deepStrictEqual(release(all), ['status', 'environments', 'history', 'plan', 'metrics', 'summary']);
+    assert.strictEqual(ui.pageLabel('github'), 'GitHub');
+    assert.strictEqual(ui.pageLabel('getting-started'), 'Getting started');
     assert.match(admin, /href="#danger"/);
     assert.match(admin, /<b>1<\/b> of 4 done/, 'steps off on this server are not counted');
     assert.match(admin, /<li class="waiting">First deployments arrive — waiting for a GitHub Deployment<\/li>/);
@@ -236,7 +244,7 @@ test('settings page: the sidebar -- pages by group with counts, the open one mar
 
     const member = str(ui.renderSidebar({ page: 'general', tenant: { name: 'Acme', role: 'member' }, admin: false, counts: { members: 1 }, steps: [] }));
     assert.match(member, /You are member · 1 member</);
-    assert.ok(!/#danger|settings-setup|>Other</.test(member), 'no danger zone (nor its empty group) or setup card for members');
+    assert.ok(!/#danger|settings-setup|aria-label="Other"/.test(member), 'no danger zone (nor its empty group) or setup card for members');
 
     assert.strictEqual(str(ui.SetupCard({ steps: steps.map((st) => ({ ...st, state: st.state === 'unavailable' ? st.state : 'done' })) })), '', 'all done: no card');
     assert.strictEqual(str(ui.SetupCard({ steps: [{ ...steps[0] }, { ...steps[2], state: 'todo' }], hidden: true })), '', 'hidden after the required steps');
@@ -1006,12 +1014,12 @@ test('settings page route: members only (any role), signed-out users go through 
 
 test('settings assets: only the page\'s own scripts and styles, plus the dashboard files they reuse', async (t) => {
     const { app } = await setup(t);
-    for (const [name, type] of [['settings.js', /javascript/], ['start.js', /javascript/], ['invite.js', /javascript/], ['design/tokens.css', /^text\/css/], ['design/fonts/inter-latin.woff2', /^font\/woff2$/], ['settings.css', /css/], ['style.css', /css/], ['app-html.js', /javascript/], ['favicon.svg', /svg/]]) {
+    for (const [name, type] of [['settings.js', /javascript/], ['start.js', /javascript/], ['invite.js', /javascript/], ['design/tokens.css', /^text\/css/], ['design/components.css', /^text\/css/], ['design/fonts/inter-latin.woff2', /^font\/woff2$/], ['design/marks/di-release.svg', /svg/], ['settings.css', /css/], ['style.css', /css/], ['app-html.js', /javascript/], ['favicon.svg', /svg/]]) {
         const res = await app.inject({ method: 'GET', url: `/ui/${name}` });
         assert.strictEqual(res.statusCode, 200, name);
         assert.match(res.headers['content-type'], type, name);
     }
-    for (const url of ['/ui/theme.js', '/ui/design/components.css', '/ui/design/fonts/OFL.txt', '/ui/design/fonts/geist.woff2', '/ui/settings.html', '/ui/app-data.js', '/ui/web.js', '/ui/package.json', '/ui/..%2Fweb.js', '/ui/%2e%2e%2fweb.js']) {
+    for (const url of ['/ui/theme.js', '/ui/suite-menu.css', '/ui/design/fonts/OFL.txt', '/ui/design/marks/di-admin.svg', '/ui/design/fonts/geist.woff2', '/ui/settings.html', '/ui/app-data.js', '/ui/web.js', '/ui/package.json', '/ui/..%2Fweb.js', '/ui/%2e%2e%2fweb.js']) {
         const res = await app.inject({ method: 'GET', url });
         assert.ok([400, 404].includes(res.statusCode), `${url} -> ${res.statusCode}`);
         assert.ok(!/module\.exports = \{ buildApp|"dependencies"/.test(res.body), `${url} leaked a file`);

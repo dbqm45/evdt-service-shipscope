@@ -86,7 +86,7 @@ function fakeSlot(){
     return { hidden: true, innerHTML: '', menu: menuEl, querySelector: () => menuEl };
 }
 
-test('initSuiteSwitcher: asks the workspace\'s /suite-apps, links the stylesheet once, shows the menu, closes on Escape or outside', async () => {
+test('initSuiteSwitcher: asks the workspace\'s /suite-apps, links no stylesheet (components.css is every page\'s), shows the menu, closes on Escape or outside', async () => {
     const doc = fakeDoc();
     const slot = fakeSlot();
     const asked = [];
@@ -98,9 +98,7 @@ test('initSuiteSwitcher: asks the workspace\'s /suite-apps, links the stylesheet
     assert.deepStrictEqual(asked, [['/api/tenants/t-1/suite-apps', 'same-origin']]);
     assert.strictEqual(slot.hidden, false);
     assert.match(String(slot.innerHTML), /dis-switcher/);
-    assert.deepStrictEqual(doc.headLinks.map((l) => [l.rel, l.href]), [['stylesheet', '/ui/suite-menu.css']]);
-    await ctx.initSuiteSwitcher({ tenantId: 't-1', slot: fakeSlot(), fetchImpl, doc });
-    assert.strictEqual(doc.headLinks.length, 1, 'the stylesheet is linked once');
+    assert.strictEqual(doc.headLinks.length, 0, 'no stylesheet of its own: style.css imports design/components.css');
 
     doc.fire('click', { target: 'inside' });
     assert.strictEqual(slot.menu.open, true);

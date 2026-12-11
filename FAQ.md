@@ -7,7 +7,7 @@ that computes it so it can be checked. `README.md` says what ShipScope is; `CLAU
 `docs/GLOSSARY.md` explains terms that have more than one name. Settings below means the workspace's Settings page
 (`/t/<workspace>/settings`).
 
-## Deployments (Technical view)
+## Deployments (Environments and Deployment history)
 
 ### How is "rollback" decided?
 
@@ -244,7 +244,7 @@ Start with a dry run: it needs no ShipScope, no token, and shows the exact messa
 
    The log ends with "ShipScope (<source>): 3 flags for prod, 3 changed, 0 removed, new: …".
 4. **Check in ShipScope.** The source shows "received" with the counts, the flags are in Settings → Flags
-   and on the dashboard (Technical view → flags). Running the workflow again changes nothing (0 changed); removing a
+   and on the dashboard (Environments → Feature flags). Running the workflow again changes nothing (0 changed); removing a
    flag from the file and running it marks that flag removed.
 5. **See a refusal.** Set the token to a wrong value: the step fails with 401. Give a flag a value like `"maybe"`:
    the adapter stops before sending. A message ShipScope itself refuses shows under the source as "last message
@@ -377,7 +377,7 @@ blockers is followed. "Not deployed" means none of this matched; issues synced b
 were added match on their own key until the next Jira sync. (`issueKeys()`, `deployedViaBlockers()` in
 `docs/app-model.js`; `subtaskKeys`/`blockedByKeys` from `server/lib/jira-model.js`.)
 
-## Release plan tab
+## Release plan
 
 ### What does it show?
 
@@ -408,7 +408,7 @@ when a line becomes released (R1 = the MVP is with users). The first look only r
 nothing from before the subscription is sent.
 (`releasePlanModel()`, `flagPlanStatus()` in `docs/app-model.js`; `docs/app-release-plan.js`.)
 
-## Delivery summary tab
+## Delivery summary
 
 ### What does it show?
 

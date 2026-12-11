@@ -3,12 +3,11 @@
 // GET /api/tenants/<id>/suite-apps (server/routes/dashboard.js, lib/suite-apps.js). "Your apps": the ones with a role
 // and a page; "More in the suite": the rest, dimmed, with why. Shown only under /t/<tenantId>/ for a person signed in
 // through the suite in a workspace linked to a suite organization; anywhere else (file://, the sample data, a GitHub
-// session, the identity service down) nothing is requested or shown. Its look is the suite's (docs/design/, a pinned
-// copy), served as /ui/suite-menu.css and linked only when the menu is shown. Loaded by docs/index.html and by the
-// settings page (/ui/app-switcher.js); uses only app-html.js.
+// session, the identity service down) nothing is requested or shown. Its look is the suite's dis-switcher classes,
+// which every page loads with design/components.css (docs/style.css). Loaded by docs/index.html and by the settings
+// page (/ui/app-switcher.js); uses only app-html.js.
 
 const SUITE_SWITCHER_LABEL = 'DI Suite applications';
-const SUITE_MENU_STYLESHEET = '/ui/suite-menu.css';
 // docs/design/icons/grid.svg, as the copy has it.
 const SUITE_GRID_ICON = raw('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="5" r="1.6"/><circle cx="12" cy="5" r="1.6"/><circle cx="19" cy="5" r="1.6"/><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/><circle cx="5" cy="19" r="1.6"/><circle cx="12" cy="19" r="1.6"/><circle cx="19" cy="19" r="1.6"/></svg>');
 
@@ -95,12 +94,6 @@ async function initSuiteSwitcher({ tenantId, slot, fetchImpl = (typeof fetch ===
         return false;
     }
     if (!isSuiteAppsList(data)) return false;
-    if (!doc.querySelector(`link[href="${SUITE_MENU_STYLESHEET}"]`)) {
-        const link = doc.createElement('link');
-        link.rel = 'stylesheet';
-        link.href = SUITE_MENU_STYLESHEET;
-        doc.head.appendChild(link);
-    }
     slot.innerHTML = SuiteSwitcher(data);
     slot.hidden = false;
     const menu = slot.querySelector('details');
@@ -111,5 +104,5 @@ async function initSuiteSwitcher({ tenantId, slot, fetchImpl = (typeof fetch ===
 }
 
 if (typeof module !== 'undefined') {
-    module.exports = { SuiteSwitcher, SuiteAppTile, suiteAppInitials, suiteAppUrl, suiteAppMark, isSuiteAppsList, initSuiteSwitcher, SUITE_MENU_STYLESHEET };
+    module.exports = { SuiteSwitcher, SuiteAppTile, suiteAppInitials, suiteAppUrl, suiteAppMark, isSuiteAppsList, initSuiteSwitcher };
 }

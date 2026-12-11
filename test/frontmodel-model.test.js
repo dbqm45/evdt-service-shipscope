@@ -291,7 +291,7 @@ test('issueStatusForEnv per service (ADR-003): own state per service, neutral se
         flagFreshness: { ...fresh('web', 'fresh'), ...fresh('api', 'stale', '2026-10-01T08:00:00.000Z') } });
     assert.deepEqual(j('(({level, uncertain}) => ({level, uncertain}))(issueStatusForEnv({key:"K-1"},"prod"))'),
         { level: 'released', uncertain: [{ component: 'api', reason: 'stale', observedAt: '2026-10-01T08:00:00.000Z' }] });
-    assert.match(run('doubtText(issueStatusForEnv({key:"K-1"},"prod").uncertain[0])'), /^api: flag values not confirmed since 01\.10\.2026 \d\d:\d\d$/);
+    assert.match(run('doubtText(issueStatusForEnv({key:"K-1"},"prod").uncertain[0])'), /^api: flag values not confirmed since 1 Oct 2026 \d\d:\d\d$/);
     run('state.flagFreshness.api.prod.state = "error"');
     assert.equal(run('doubtText(issueStatusForEnv({key:"K-1"},"prod").uncertain[0])'), 'api: the last flag message from its source was refused');
     run('state.flagFreshness.api.prod = { state: "unknown", observedAt: null, sources: [] }');

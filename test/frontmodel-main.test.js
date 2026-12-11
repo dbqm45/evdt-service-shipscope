@@ -20,7 +20,7 @@ function stubElement(extra = {}) {
         scrollTop: 0, clientHeight: 0, scrollHeight: 0, removed: false,
         addEventListener(type, fn) { (el.listeners[type] = el.listeners[type] || []).push(fn); },
         appendChild(c) { el.children.push(c); },
-        getAttribute(k) { return k in el.attrs ? el.attrs[k] : null; }, setAttribute(k, v) { el.attrs[k] = v; },
+        getAttribute(k) { return k in el.attrs ? el.attrs[k] : null; }, setAttribute(k, v) { el.attrs[k] = v; }, removeAttribute(k) { delete el.attrs[k]; },
         getBoundingClientRect: () => ({ height: 70 }), querySelector: () => stubElement(), querySelectorAll: () => [],
         remove() { el.removed = true; }, click() { if (el.onclick) el.onclick({ target: el }); },
         ...extra,
@@ -32,10 +32,11 @@ function stubElement(extra = {}) {
     return el;
 }
 
-function loadApp({ fetchImpl, search = '', pathname = '/', patch = s => s, tabs = ['tech', 'product', 'notes', 'plan', 'insights'] } = {}) {
+function loadApp({ fetchImpl, search = '', pathname = '/', hash = '', patch = s => s, tabs = ['tech', 'product', 'history', 'notes', 'plan', 'insights'] } = {}) {
     const boxes = {};
     const created = [];
-    const tabEls = tabs.map(v => stubElement({ dataset: { view: v } }));
+    // The menu's view links (.nav-view); Flow metrics starts hidden, as in docs/index.html.
+    const tabEls = tabs.map(v => stubElement({ dataset: { view: v }, hidden: v === 'insights' }));
     const viewEls = tabs.map(v => stubElement({ dataset: { view: v } }));
     const byView = Object.fromEntries(tabs.map((v, i) => [v, tabEls[i]]));
     tabs.forEach((v, i) => { boxes['view-' + v] = viewEls[i]; });
@@ -45,7 +46,7 @@ function loadApp({ fetchImpl, search = '', pathname = '/', patch = s => s, tabs 
         static now() { return NOW; }
     }
     const ctx = {
-        console, URLSearchParams, Math, Map, Set, Promise, Date: FakeDate, location: { search, pathname },
+        console, URLSearchParams, Math, Map, Set, Promise, Date: FakeDate, location: { search, pathname, hash },
         CSS: { escape: s => s },
         localStorage: { getItem: () => null, setItem(k, v) { stored[k] = v; } },
         fetch: fetchImpl || (() => Promise.reject(new Error('offline'))),
@@ -53,8 +54,12 @@ function loadApp({ fetchImpl, search = '', pathname = '/', patch = s => s, tabs 
             documentElement: stubElement(), body: stubElement(), listeners: [], addEventListener(type, fn, capture) { ctx.document.listeners.push({ type, fn, capture: !!capture }); },
             getElementById: id => boxes[id] || (boxes[id] = stubElement()),
             createElement: () => { const el = stubElement(); created.push(el); return el; },
-            querySelectorAll: sel => (sel === '.tab' ? tabEls.filter(t => !t.removed) : sel === '.view' ? viewEls : []),
-            querySelector: sel => { const m = /^\.tab\[data-view="(\w+)"\]$/.exec(sel); return m ? byView[m[1]] : stubElement(); },
+            querySelectorAll: sel => (sel === '.nav-view' ? tabEls.filter(t => !t.removed) : sel === '.view' ? viewEls : []),
+            querySelector: sel => {
+                if (sel === '.nav-view.is-active') return tabEls.find(t => t.classList.contains('is-active')) || null;
+                const m = /^\.nav-view\[data-view="(\w+)"\]$/.exec(sel);
+                return m ? byView[m[1]] : stubElement();
+            },
         },
     };
 
@@ -132,26 +137,52 @@ test('fallback boot: init renders everything from the built-in dataset and picks
     assert.equal(boxes.statusBadgeLabel.textContent, 'Sample');
 });
 
-test('tabs: default view is tech; Insights tab hidden unless the workspace turned it on or ?insights=1', async () => {
+test('menu: default view is Environments (tech); Flow metrics hidden unless the workspace turned it on or ?insights=1', async () => {
     const off = loadApp();
 
     await settle();
     assert.equal(off.boxes['globalPiSelectWrap'].style.display, 'none');
     assert.equal(off.boxes['sprintSelectWrap'].style.display, 'none');
-    assert.ok(off.byView.tech.classList.contains('active'));
+    assert.ok(off.byView.tech.classList.contains('is-active'));
+    assert.equal(off.byView.tech.attrs['aria-current'], 'page');
     assert.ok(off.viewEls[0].classList.contains('active'));
-    assert.equal(off.byView.insights.style.display, 'none');
+    assert.equal(off.boxes.viewTitle.textContent, 'Environments');
+    assert.equal(off.boxes.crumbView.textContent, 'Environments');
+    assert.equal(off.byView.insights.hidden, true);
     assert.equal(off.byView.notes.removed, false);
     assert.equal(off.boxes.chartSprint, undefined, 'insights not rendered');
 
     const on = loadApp({ search: '?insights=1' });
 
     await settle();
-    assert.equal(on.byView.insights.style.display, '');
+    assert.equal(on.byView.insights.hidden, false);
     assert.ok(String(on.boxes.chartSprint.innerHTML).length > 0, 'insights rendered');
 });
 
-test('tab clicks switch views and toggle the PI / sprint selectors', async () => {
+test('menu: the address\'s hash opens its view (#history, #metrics once shown), an unknown or hidden one the default', async () => {
+    const history = loadApp({ hash: '#history' });
+    await settle();
+    assert.ok(history.byView.history.classList.contains('is-active'));
+    assert.equal(history.boxes.viewTitle.textContent, 'Deployment history');
+    assert.equal(history.ctx.document.title, 'DI Release — Deployment history');
+
+    const metrics = loadApp({ hash: '#metrics', search: '?insights=1' });
+    await settle();
+    assert.ok(metrics.byView.insights.classList.contains('is-active'));
+
+    const hidden = loadApp({ hash: '#metrics' });
+    await settle();
+    assert.ok(hidden.byView.tech.classList.contains('is-active'), 'Flow metrics is off: the default view');
+
+    const unknown = loadApp({ hash: '#nope' });
+    await settle();
+    assert.ok(unknown.byView.tech.classList.contains('is-active'));
+    assert.equal(unknown.run('viewFromHash("#summary")'), 'notes');
+    assert.equal(unknown.run('viewFromHash("#environments")'), 'tech');
+    assert.equal(unknown.run('viewFromHash("tech")'), null, 'a view id is not a hash');
+});
+
+test('menu clicks switch views and toggle the PI / sprint selectors', async () => {
     const app = loadApp({ search: '?insights=1' });
 
     await settle();
@@ -159,12 +190,21 @@ test('tab clicks switch views and toggle the PI / sprint selectors', async () =>
     const { byView, viewEls, boxes } = app;
     const activeViews = () => viewEls.filter(v => v.classList.contains('active')).map(v => v.dataset.view);
 
-    byView.product.onclick();
+    let prevented = 0;
+    byView.product.onclick({ preventDefault: () => { prevented++; } });
+    assert.equal(prevented, 1, 'the link does not jump: the view is shown in place');
     assert.deepEqual(activeViews(), ['product']);
     assert.equal(boxes.globalPiSelectWrap.style.display, '');
     assert.equal(boxes.sprintSelectWrap.style.display, '');
-    assert.ok(byView.product.classList.contains('active'));
-    assert.ok(!byView.tech.classList.contains('active'));
+    assert.ok(byView.product.classList.contains('is-active'));
+    assert.ok(!byView.tech.classList.contains('is-active'));
+    assert.equal(boxes.viewTitle.textContent, 'Release status');
+
+    // Deployment history: no PI or sprint selector, as on Environments.
+    byView.history.onclick();
+    assert.deepEqual(activeViews(), ['history']);
+    assert.equal(boxes.globalPiSelectWrap.style.display, 'none');
+    assert.equal(boxes.sprintSelectWrap.style.display, 'none');
 
     byView.notes.onclick();
     assert.deepEqual(activeViews(), ['notes']);

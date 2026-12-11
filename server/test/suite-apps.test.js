@@ -5,7 +5,7 @@ const assert = require('node:assert');
 const path = require('node:path');
 const { validate } = require('../lib/json-schema-lite');
 const { createSuiteApps, CACHE_MS, FAILURE_CACHE_MS } = require('../lib/suite-apps');
-const { loadSuiteMenuAssets, SUITE_MENU_CSS } = require('../lib/dashboard-assets');
+const { loadSuiteMarks } = require('../lib/dashboard-assets');
 const SCHEMA = require('../schemas/applications.v0.38.0.schema.json');
 
 const ISSUER = 'https://id.example.com/realms/suite';
@@ -137,17 +137,14 @@ test('a failure is remembered for a minute; a refused token is replaced once; no
     assert.strictEqual(otherIssuer.state.tokens, 0, 'no secret sent to a token endpoint another issuer names');
 });
 
-test('the menu\'s stylesheet: the pinned tokens scoped to the popover, then the components; the marks by client id', () => {
-    const { assets, marks } = loadSuiteMenuAssets(path.join(__dirname, '..', '..', 'docs'));
-    const css = assets.get(SUITE_MENU_CSS).body;
-    assert.ok(!css.includes(':root'), 'nothing on :root, so the dashboard keeps its own --muted, --ok, --font-mono');
-    assert.match(css, /^\.dis-switcher \{/m);
-    assert.match(css, /\.dis-swtile\.is-current/);
+test('the suite\'s marks by client id, from the pinned copy (the menu\'s look comes with every page\'s components.css)', () => {
+    const { assets, marks } = loadSuiteMarks(path.join(__dirname, '..', '..', 'docs'));
     for (const id of ['di-admin', 'di-release', 'di-decision', 'di-definition', 'di-release-control']) {
         assert.ok(marks.has(id), id);
         assert.match(assets.get(`mark-${id}.svg`).body, /^<svg/);
     }
-    assert.deepStrictEqual(loadSuiteMenuAssets(path.join(__dirname, 'no-such-dir')).assets.size, 0);
+    assert.ok(![...assets.keys()].some((name) => name.endsWith('.css')), 'no stylesheet of its own any more');
+    assert.deepStrictEqual(loadSuiteMarks(path.join(__dirname, 'no-such-dir')).assets.size, 0);
 });
 
 if (!process.env.TEST_DATABASE_URL) {
@@ -196,10 +193,12 @@ test('GET /api/tenants/:id/suite-apps: the linked organization\'s list for a sui
         ['di-admin', '/ui/mark-di-admin.svg'], ['di-release', '/ui/mark-di-release.svg'], ['di-channels', '/ui/mark-di-channels.svg'],
         ['di-definition', '/ui/mark-di-definition.svg'], ['di-quality', '/ui/mark-di-quality.svg'], ['new-app', null],
     ]);
-    // Every mark it names is served, with the menu's stylesheet, from /ui/.
+    // Every mark it names is served from /ui/; the menu's classes come with /ui/design/components.css.
     for (const a of body.apps.filter((x) => x.mark)) assert.strictEqual((await app.inject({ method: 'GET', url: a.mark })).statusCode, 200, a.mark);
-    const css = await app.inject({ method: 'GET', url: '/ui/suite-menu.css' });
+    assert.strictEqual((await app.inject({ method: 'GET', url: '/ui/suite-menu.css' })).statusCode, 404);
+    const css = await app.inject({ method: 'GET', url: '/ui/design/components.css' });
     assert.deepStrictEqual([css.statusCode, css.headers['content-type'].split(';')[0]], [200, 'text/css']);
+    assert.match(css.body, /\.dis-swtile\.is-current/);
     assert.strictEqual((await app.inject({ method: 'GET', url: '/ui/app-switcher.js' })).statusCode, 200);
 
     // Another workspace is not this person's: 404, as for every member route.

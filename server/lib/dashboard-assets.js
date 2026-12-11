@@ -43,26 +43,18 @@ function loadUiAssets(dir, dashboardAssets) {
     return assets;
 }
 
-// The suite's app switcher (contract 0.38.0): built from the pinned copy of the suite's look in docs/design/
-// (scripts/sync-design.js), never edited. The tokens are scoped to the menu's popover, `:root` → `.dis-switcher`,
-// because a few of their names (--muted, --ok, --font-mono) are also ShipScope's own: the dashboard keeps its look.
-// The marks are served as /ui/mark-<client id>.svg.
-const SUITE_MENU_CSS = 'suite-menu.css';
+// The suite's marks (contract 0.38.0, the app switcher), from the pinned copy of the suite's look in docs/design/
+// (scripts/sync-design.js), never edited, served as /ui/mark-<client id>.svg. The switcher's own look comes with every
+// page's components.css (below).
 
 /**
  * @param {string} dashboardDir the docs/ directory
  * @returns {{ assets: Map<string, { body: string, type: string }>, marks: Set<string> }} nothing when the copy is absent
  */
-function loadSuiteMenuAssets(dashboardDir) {
+function loadSuiteMarks(dashboardDir) {
     const assets = new Map();
     const marks = new Set();
-    const design = path.join(dashboardDir, 'design');
-    if (!fs.existsSync(path.join(design, 'tokens.css')) || !fs.existsSync(path.join(design, 'components.css'))) return { assets, marks };
-    const tokens = fs.readFileSync(path.join(design, 'tokens.css'), 'utf8');
-    if (tokens.split(':root {').length !== 2) throw new Error('docs/design/tokens.css has exactly one :root block');
-    const css = `${tokens.replace(':root {', '.dis-switcher {')}\n${fs.readFileSync(path.join(design, 'components.css'), 'utf8')}`;
-    assets.set(SUITE_MENU_CSS, { body: css, type: TYPES['.css'] });
-    const markDir = path.join(design, 'marks');
+    const markDir = path.join(dashboardDir, 'design', 'marks');
     for (const name of fs.existsSync(markDir) ? fs.readdirSync(markDir) : []) {
         const id = name.replace(/\.svg$/, '');
         if (!/^[a-z][a-z0-9-]{1,40}$/.test(id) || !name.endsWith('.svg')) continue;
@@ -72,11 +64,20 @@ function loadSuiteMenuAssets(dashboardDir) {
     return { assets, marks };
 }
 
-// The suite's look for every page (plan-redesign-suity.md, step S1): style.css imports design/tokens.css and declares
-// Inter from design/fonts/, both relative to itself, so the server answers them under /t/<tenantId>/design/ and
-// /ui/design/ (and file:// reads docs/design/ directly). Only these three files, from the pinned copy.
-const DESIGN_FILES = { 'tokens.css': TYPES['.css'], 'fonts/inter-latin.woff2': 'font/woff2', 'fonts/inter-latin-ext.woff2': 'font/woff2' };
+// The suite's look for every page (plan-redesign-suity.md, steps S1 and S2): style.css imports design/tokens.css and
+// design/components.css and declares Inter from design/fonts/, all relative to itself, and the pages' sidebar shows
+// design/marks/di-release.svg, so the server answers them under /t/<tenantId>/design/ and /ui/design/ (and file://
+// reads docs/design/ directly). Only these files, from the pinned copy.
+const DESIGN_FILES = {
+    'tokens.css': TYPES['.css'],
+    'components.css': TYPES['.css'],
+    'fonts/inter-latin.woff2': 'font/woff2',
+    'fonts/inter-latin-ext.woff2': 'font/woff2',
+    'marks/di-release.svg': TYPES['.svg'],
+};
+const STYLE_PATTERN = /^(tokens|components)\.css$/;
 const FONT_PATTERN = /^inter-latin(-ext)?\.woff2$/;
+const MARK_PATTERN = /^di-release\.svg$/;
 
 /**
  * @param {string} dashboardDir the docs/ directory
@@ -92,4 +93,4 @@ function loadDesignAssets(dashboardDir) {
     return assets;
 }
 
-module.exports = { loadDashboardAssets, loadUiAssets, loadSuiteMenuAssets, loadDesignAssets, SUITE_MENU_CSS, ASSET_PATTERN, FONT_PATTERN };
+module.exports = { loadDashboardAssets, loadUiAssets, loadSuiteMarks, loadDesignAssets, ASSET_PATTERN, STYLE_PATTERN, FONT_PATTERN, MARK_PATTERN };

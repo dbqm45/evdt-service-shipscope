@@ -54,11 +54,18 @@ test('the dashboard page: members only, signed-out users go through sign-in and 
     assert.strictEqual(tokens.statusCode, 200);
     assert.match(tokens.headers['content-type'], /^text\/css/);
     assert.match(tokens.body, /--canvas:/);
+    // S2: the shared dis-* classes and the app's mark in the menu, also relative to the page.
+    const components = await app.inject({ method: 'GET', url: `/t/${tenantId}/design/components.css` });
+    assert.strictEqual(components.statusCode, 200);
+    assert.match(components.body, /\.dis-sidebar \{/);
+    const mark = await app.inject({ method: 'GET', url: `/t/${tenantId}/design/marks/di-release.svg` });
+    assert.strictEqual(mark.statusCode, 200);
+    assert.match(mark.headers['content-type'], /svg/);
     const font = await app.inject({ method: 'GET', url: `/t/${tenantId}/design/fonts/inter-latin-ext.woff2` });
     assert.strictEqual(font.statusCode, 200);
     assert.strictEqual(font.headers['content-type'], 'font/woff2');
     assert.strictEqual(font.rawPayload.subarray(0, 4).toString('latin1'), 'wOF2');
-    for (const url of [`/t/${tenantId}/theme.js`, `/t/${tenantId}/design/components.css`, `/t/${tenantId}/design/fonts/OFL.txt`, `/t/${tenantId}/design/fonts/..%2Ftokens.css`]) {
+    for (const url of [`/t/${tenantId}/theme.js`, `/t/${tenantId}/design/marks/di-admin.svg`, `/t/${tenantId}/design/icons/ok.svg`, `/t/${tenantId}/design/fonts/OFL.txt`, `/t/${tenantId}/design/fonts/..%2Ftokens.css`]) {
         assert.ok([400, 404].includes((await app.inject({ method: 'GET', url, cookies: { sid: alice } })).statusCode), url);
     }
     assert.ok(!/<link rel="preload" href="data\//.test(res.body), 'no preloads of data/*.json');
@@ -129,6 +136,8 @@ test('dashboard-data: the tenant\'s deployments in the data/*.json shapes the vi
     assert.strictEqual(data.lastSyncedAt, '2026-10-16T11:00:00.000Z');
     assert.strictEqual(data.jiraBrowseUrl, null, 'no Jira connected: keys stay unlinked rather than pointing at another site');
     assert.deepStrictEqual([data.flagsMeta, data.flagStates, data.jiraIndex], [{}, {}, { currentPi: null, pis: [] }]);
+    // The workspace's name and the person's role, for the menu (S2 of the suite's redesign).
+    assert.deepStrictEqual(data.workspace, { name: 'Acme', role: 'admin' });
 
     const mallory = await signIn(app, 'mallory');
     assert.strictEqual((await app.inject({ method: 'GET', url: `/api/tenants/${tenantId}/dashboard-data`, cookies: { sid: mallory } })).statusCode, 404);
