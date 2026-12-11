@@ -5,6 +5,8 @@ const { upsertUser, listTenantsForUser } = require('../lib/tenants');
 const { getInstallation, userCanAccessInstallation } = require('../lib/github-app');
 const { linkInstallation } = require('../lib/github-connections');
 const { wizardReturn } = require('../lib/wizard-return');
+const { renderSignInPage, renderSignInError, wantsHtml } = require('../lib/auth-pages');
+const { loadSuiteMarks } = require('../lib/dashboard-assets');
 const { createSuiteClient, SuiteSignInError } = require('../lib/suite-oidc');
 const { upsertSuiteUser, syncSuiteMemberships, refusedBySuiteOnly, SuiteOnlyAccessError } = require('../lib/suite-members');
 
@@ -21,8 +23,8 @@ const SUITE_STATE_COOKIE = 'suite_state';
  * @param {object} ctx see web.js's buildApp() for the full shape
  */
 function registerAuthRoutes(app, ctx) {
-    const { pool, auth, githubApp, fetchFn, baseCookie, requireUser, safeEqual, splitCookie, suite, DASHBOARD_HEADERS,
-        cookies: { SESSION_COOKIE, LINK_COOKIE }, UUID_PATTERN, STATE_TTL_SECONDS, RETURN_TO_PATTERN, POST_LOGIN_REDIRECT } = ctx;
+    const { pool, auth, githubApp, fetchFn, baseCookie, requireUser, safeEqual, splitCookie, suite, DASHBOARD_HEADERS, signInUrl,
+        dashboardDir, cookies: { SESSION_COOKIE, LINK_COOKIE }, UUID_PATTERN, STATE_TTL_SECONDS, RETURN_TO_PATTERN, POST_LOGIN_REDIRECT } = ctx;
     const redirectUri = `${auth.publicBaseUrl}/auth/github/callback`;
     const { wizardDestination } = wizardReturn(ctx);
     const returnToQuery = {
@@ -31,21 +33,25 @@ function registerAuthRoutes(app, ctx) {
         properties: { returnTo: { type: 'string', pattern: RETURN_TO_PATTERN.source } },
     };
     const withReturnTo = (path, returnTo) => (returnTo ? `${path}?returnTo=${encodeURIComponent(returnTo)}` : path);
+    const sendHtml = (reply, status, body) => reply.code(status).headers(DASHBOARD_HEADERS).type('text/html; charset=utf-8').send(body);
+    // A refused or failed sign-in: a page with the reason and "Try again" for a browser (S3c), the same JSON as before
+    // for anything else. `message` is always one of the fixed phrases below, never text from GitHub or the suite.
+    const refuse = (request, reply, status, message, { returnTo, retryUrl } = {}) => {
+        if (!wantsHtml(request)) return reply.code(status).send({ error: message });
+        const back = returnTo && RETURN_TO_PATTERN.test(returnTo) ? returnTo : undefined;
+        return sendHtml(reply, status, renderSignInError({ message, retryUrl: retryUrl || signInUrl(back) }));
+    };
+    const suiteMarks = loadSuiteMarks(dashboardDir).marks;
 
-    // Where a browser without a session signs in (design-docs/SUITE-LOGIN-PLAN.pl.md): straight to GitHub, or, with the
-    // suite's identity service set up, a page offering both. No script, so the pages' Content-Security-Policy holds.
+    // Where a browser without a session signs in (design-docs/SUITE-LOGIN-PLAN.pl.md): straight to GitHub (D5), or, with the
+    // suite's identity service set up, the suite's sign-in page offering both (S3c, lib/auth-pages.js). No script, so the
+    // pages' Content-Security-Policy holds.
     app.get('/auth/login', { schema: { querystring: returnToQuery } }, async (request, reply) => {
         const { returnTo } = request.query;
         if (!suite) return reply.redirect(withReturnTo('/auth/github/login', returnTo));
-        const github = withReturnTo('/auth/github/login', returnTo);
-        const suiteUrl = withReturnTo('/auth/suite/login', returnTo);
-        return reply.headers(DASHBOARD_HEADERS).type('text/html; charset=utf-8').send(`<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sign in · ShipScope</title><link rel="stylesheet" href="/ui/style.css"></head>
-<body class="sign-in"><main class="sign-in-card"><h1>Sign in to ShipScope</h1>
-<p><a class="btn btn-primary" href="${github}">Sign in with GitHub</a></p>
-<p><a class="btn" href="${suiteUrl}">Sign in with the suite</a></p>
-</main></body></html>`);
+        return sendHtml(reply, 200, renderSignInPage({
+            suiteUrl: withReturnTo('/auth/suite/login', returnTo), githubUrl: withReturnTo('/auth/github/login', returnTo), marks: suiteMarks,
+        }));
     });
 
     if (suite) {
@@ -68,7 +74,7 @@ function registerAuthRoutes(app, ctx) {
                 started = await client.start();
             } catch (err) {
                 request.log.warn({ err: err.message }, 'the suite identity service is not reachable');
-                return reply.code(502).send({ error: 'The suite identity service is not reachable; please try again' });
+                return refuse(request, reply, 502, 'The suite identity service is not reachable; please try again', { returnTo: request.query.returnTo });
             }
             const checks = { ...started.checks, ...(request.query.returnTo ? { returnTo: request.query.returnTo } : {}) };
             reply.setCookie(SUITE_STATE_COOKIE, Buffer.from(JSON.stringify(checks)).toString('base64url'), suiteCookie);
@@ -94,10 +100,10 @@ function registerAuthRoutes(app, ctx) {
             reply.clearCookie(SUITE_STATE_COOKIE, { ...baseCookie, path: '/auth/suite' });
             // CSRF, as for GitHub: the state must come back through this browser's own cookie.
             if (!checks || !request.query.state || !safeEqual(checks.state, request.query.state)) {
-                return reply.code(400).send({ error: 'Invalid or expired sign-in attempt; please start again' });
+                return refuse(request, reply, 400, 'Invalid or expired sign-in attempt; please start again');
             }
             if (request.query.error || !request.query.code) {
-                return reply.code(403).send({ error: 'The sign-in was cancelled or refused at the suite' });
+                return refuse(request, reply, 403, 'The sign-in was cancelled or refused at the suite', { returnTo: checks.returnTo });
             }
             let person;
             try {
@@ -105,7 +111,7 @@ function registerAuthRoutes(app, ctx) {
             } catch (err) {
                 if (!(err instanceof SuiteSignInError) && !(err instanceof TypeError) && err.name !== 'TimeoutError') throw err;
                 request.log.warn({ err: err.message }, 'suite sign-in failed');
-                return reply.code(502).send({ error: 'The suite sign-in failed; please try again' });
+                return refuse(request, reply, 502, 'The suite sign-in failed; please try again', { returnTo: checks.returnTo });
             }
             const user = await upsertSuiteUser(pool, { sub: person.sub, name: person.name });
             const changes = await syncSuiteMemberships(pool, {
@@ -156,7 +162,7 @@ function registerAuthRoutes(app, ctx) {
         // CSRF: the state must round-trip through this browser's own cookie, or anyone could log a
         // victim into the attacker's account by getting them to open a crafted callback URL.
         if (!expectedState || !safeEqual(expectedState, request.query.state)) {
-            return reply.code(400).send({ error: 'Invalid or expired sign-in attempt; please start again' });
+            return refuse(request, reply, 400, 'Invalid or expired sign-in attempt; please start again', { returnTo });
         }
 
         let identity;
@@ -173,7 +179,7 @@ function registerAuthRoutes(app, ctx) {
         } catch (err) {
             if (!(err instanceof GitHubOAuthError)) throw err;
             request.log.warn({ err: err.message }, 'GitHub sign-in failed');
-            return reply.code(502).send({ error: 'GitHub sign-in failed; please try again' });
+            return refuse(request, reply, 502, 'GitHub sign-in failed; please try again', { returnTo });
         }
 
         // Linking an installation for someone already signed in (a suite person, design-docs/SUITE-LOGIN-PLAN.pl.md
@@ -193,9 +199,12 @@ function registerAuthRoutes(app, ctx) {
             // The installation_id came back through the browser, so anyone could have edited it. Link it only
             // if GitHub confirms, with this user's own token, that they can access that installation.
             if (!(await userCanAccessInstallation({ accessToken, installationId, fetch: fetchFn }))) {
-                return reply.code(403).send({ error: 'You do not have access to that GitHub installation' });
+                return refuse(request, reply, 403, 'You do not have access to that GitHub installation', { retryUrl: `/t/${tenantId}/settings#github` });
             }
-            if (await refusedBySuiteOnly(pool, { tenantId, user })) throw new SuiteOnlyAccessError();
+            if (await refusedBySuiteOnly(pool, { tenantId, user })) {
+                if (wantsHtml(request)) return refuse(request, reply, 403, new SuiteOnlyAccessError().message, { retryUrl: signInUrl() });
+                throw new SuiteOnlyAccessError();
+            }
             const installation = await getInstallation({ app: githubApp, installationId, fetch: fetchFn });
             await linkInstallation(pool, { tenantId, actorUserId: user.id, installation });
             return reply.redirect(wizardDestination(request, reply, tenantId) || `/t/${tenantId}/settings#github`);

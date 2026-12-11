@@ -123,6 +123,17 @@ test('with them, /auth/login offers both, and the suite sign-in asks with PKCE, 
     assert.match(page.body, /href="\/auth\/github\/login\?returnTo=%2Fstart"/);
     assert.match(page.body, /href="\/auth\/suite\/login\?returnTo=%2Fstart"/);
     assert.ok(!/<script/i.test(page.body), 'no script on the page');
+    // The suite's sign-in page (S3c, canvas "SoftLogowanie"): the work account first, GitHub as the other way in, no
+    // Atlassian (D1), no organization in the lead (D4), the suite's marks as decoration (D3).
+    assert.match(page.headers['content-security-policy'], /script-src 'self'/);
+    assert.match(page.body, /<title>DI Release — Sign in<\/title>/);
+    assert.match(page.body, /<h1 class="dis-h1 auth-title">Sign in to Delivery Intelligence<\/h1>/);
+    assert.match(page.body, /<a class="dis-btn dis-btn--primary auth-primary" href="\/auth\/suite\/login\?returnTo=%2Fstart">Continue with work account/);
+    assert.match(page.body, /<a class="dis-btn auth-alt" href="\/auth\/github\/login\?returnTo=%2Fstart">.*GitHub<\/a>/);
+    assert.doesNotMatch(page.body, /Atlassian/);
+    assert.match(page.body, /<div class="auth-apps" aria-hidden="true"><span class="dis-mark-tile auth-app auth-app--current"><img src="\/ui\/mark-di-release\.svg" alt=""><\/span>/);
+    assert.match(page.body, /<link rel="stylesheet" href="\/ui\/auth\.css">/);
+    assert.strictEqual((await app.inject({ method: 'GET', url: '/ui/auth.css' })).statusCode, 200);
 
     const start = await app.inject({ method: 'GET', url: '/auth/suite/login' });
     assert.strictEqual(start.statusCode, 302);
@@ -246,6 +257,28 @@ test('a token signed with another key, for another client, with another nonce or
         fake.state.key = key;
         fake.state.tamper = (c) => c;
     }
+    // A browser gets the refusal as a page with "Try again", in the suite's look (S3c); other clients keep the JSON.
+    const goodKey = fake.state.key;
+    fake.state.key = fake.stranger;
+    const start = await app.inject({ method: 'GET', url: '/auth/suite/login?returnTo=/start' });
+    const page = await app.inject({
+        method: 'GET', url: `/auth/suite/callback?${fake.approve(start.headers.location)}`,
+        headers: { accept: 'text/html,application/xhtml+xml' },
+        cookies: { suite_state: start.cookies.find((c) => c.name === 'suite_state').value },
+    });
+    fake.state.key = goodKey;
+    assert.strictEqual(page.statusCode, 502);
+    assert.match(page.headers['content-type'], /^text\/html/);
+    assert.match(page.headers['content-security-policy'], /script-src 'self'/);
+    assert.match(page.body, /<p class="auth-problem" role="alert">.*<span>The suite sign-in failed; please try again<\/span><\/p>/s);
+    assert.match(page.body, /href="\/auth\/login\?returnTo=%2Fstart">Try again/);
+    assert.doesNotMatch(page.body, /<script/i);
+    const json = await app.inject({ method: 'GET', url: '/auth/suite/callback?code=x&state=y' });
+    assert.deepStrictEqual([json.statusCode, json.json()], [400, { error: 'Invalid or expired sign-in attempt; please start again' }]);
+    const htmlRefusal = await app.inject({ method: 'GET', url: '/auth/suite/callback?code=x&state=y', headers: { accept: 'text/html' } });
+    assert.strictEqual(htmlRefusal.statusCode, 400);
+    assert.match(htmlRefusal.body, /href="\/auth\/login">Try again/, 'no returnTo to go back to');
+
     // A callback without the state cookie is refused before any token request.
     const forms = fake.state.tokenForms.length;
     const noCookie = await app.inject({ method: 'GET', url: '/auth/suite/callback?code=x&state=y' });

@@ -81,7 +81,7 @@ const UUID_SOURCE = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 // Where sign-in may send the user back to: an invitation link or a tenant's dashboard. An allowlist, not
 // "any relative path": a looser check (e.g. "starts with /") still lets "//evil.example" through as a
 // protocol-relative open redirect.
-const RETURN_TO_PATTERN = new RegExp(`^(/invitations/${TOKEN_PATTERN.source.slice(1, -1)}|/t/${UUID_SOURCE}/(settings)?|/start)$`);
+const RETURN_TO_PATTERN = new RegExp(`^(/invitations/${TOKEN_PATTERN.source.slice(1, -1)}|/t/${UUID_SOURCE}/(settings|start)?|/start)$`);
 const DEFAULT_DASHBOARD_DIR = path.join(__dirname, '..', 'docs');
 const UI_DIR = path.join(__dirname, 'ui');
 

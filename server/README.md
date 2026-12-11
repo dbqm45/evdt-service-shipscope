@@ -96,7 +96,7 @@ place in this repo with third-party dependencies** (`pg`, `fastify`, `@fastify/c
 | `GET /api/suite/connections?organization=<alias>` | suite signature | Only with `SUITE_CONNECTIONS_SECRET`: the suite's Admin Console reads whether the workspaces linked to that organization are connected to GitHub and Jira (below, "Suite connections summary"). 404 without the variable. |
 | `GET /auth/github/login` | — | Sets a short-lived `oauth_state` cookie and redirects to GitHub. |
 | `GET /auth/github/callback` | — | Checks `state` against the cookie (CSRF), exchanges the code, upserts the user, sets the `sid` session cookie, redirects to `/me`. |
-| `GET /auth/login` | — | Where a browser without a session signs in (`returnTo` as for GitHub): a redirect to `/auth/github/login`, or with `SUITE_ISSUER` set a page (no script) offering GitHub and the suite. |
+| `GET /auth/login` | — | Where a browser without a session signs in (`returnTo` as for GitHub): a redirect to `/auth/github/login`, or with `SUITE_ISSUER` set a page in the suite's look (no script, `lib/auth-pages.js`, `ui/auth.css`): Continue with work account first, GitHub second. A sign-in that fails (a bad state, a cancelled or refused sign-in, an installation the user cannot see, a suite-only workspace) answers a browser a page with the reason and "Try again" (back through sign-in to the same `returnTo`); any other client gets the same status with JSON. |
 | `GET /auth/suite/login` | — | Only with `SUITE_ISSUER` (design-docs/SUITE-LOGIN-PLAN.pl.md): sets a short-lived `suite_state` cookie (state, nonce, PKCE verifier, `returnTo`) and redirects to the suite's identity service (`openid profile`, S256). 502 when it is not reachable. |
 | `GET /auth/suite/callback` | — | Checks `state` against the cookie (400), exchanges the code with the client secret and the verifier, checks the ID token (RS256 with the issuer's JWKS, `iss`, `aud`, `azp`, `exp`, `nonce`; else 502), upserts the person (`users.suite_sub`, no e-mail), sets their memberships in the workspaces linked to the organizations in the token (`admin` → admin, `editor`/`viewer` → member, none → left; the last admin is never lowered or removed), sets `sid` and redirects. |
 | `POST /auth/logout` | session | Deletes the session, clears the cookie. 204. |
@@ -678,7 +678,7 @@ optionally alert on the word `degraded` too. The worker records each job's last 
 `worker_status` (migration `020`, `lib/worker-status.js`); the web service judges them (`judgeWorker()`). If you change
 `SYNC_INTERVAL_MINUTES`, set it on both services.
 
-**Status page and SLOs.** `GET /status` (public HTML, no script, no tenant data) and `GET /status.json` show the
+**Status page and SLOs.** `GET /status` (public HTML in the suite's look, no script, no inline style, `ui/status.css`, no tenant data) and `GET /status.json` show the
 worker's components (`judgeWorker()`) now and for the last 90 days, sampled once a minute by the web service into
 `status_samples` (migration `035`). Targets, error budget and alert rules: [SLO.pl.md](SLO.pl.md).
 

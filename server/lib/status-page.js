@@ -4,13 +4,16 @@
 // each outcome per component and day (migration 035). No tenant data, no error text: fixed labels and counts only.
 // Whether the web service itself answers is for an outside monitor: a page that does not load says it.
 
+const fs = require('fs');
+const path = require('path');
+
 const STATUS_DAYS = 90;
 const STATUS_DAYS_KEPT = 120;
 const COMPONENTS = [
     { id: 'heartbeat', label: 'Background worker', help: 'Runs every sync and check below' },
     { id: 'deployments', label: 'GitHub deployments', help: 'New deployments appear within a sync interval' },
     { id: 'jira', label: 'Jira issues', help: 'Issue status and sprints stay current' },
-    { id: 'flags', label: 'Feature flags from endpoints', help: 'Flags ShipScope reads itself are read on time' },
+    { id: 'flags', label: 'Feature flags from endpoints', help: 'Flags DI Release reads itself are read on time' },
     { id: 'webhookQueue', label: 'Webhook processing', help: 'Pushes from GitHub and Jira are picked up within minutes' },
 ];
 const STATE_OF = { ok: 'operational', warn: 'degraded', fail: 'outage' };
@@ -88,47 +91,49 @@ const WORDS = { operational: 'Operational', degraded: 'Degraded', outage: 'Outag
 const HEADLINES = {
     operational: 'All systems operational',
     degraded: 'Some background work is degraded',
-    outage: 'Part of ShipScope is down',
+    outage: 'Part of DI Release is down',
     unknown: 'Status unknown: the database could not be read',
 };
+// The suite's state icons and pill tones (S3c): operational ok, degraded waiting, outage problem, unknown neutral. The
+// icons come from the pinned copy of the suite's look (docs/design/icons/, fixed files, never edited); without it the
+// pills show the word alone.
+const TONE = { operational: 'ok', degraded: 'waiting', outage: 'problem', unknown: 'neutral' };
+const ICON_DIR = path.join(__dirname, '..', '..', 'docs', 'design', 'icons');
+const ICONS = Object.fromEntries(Object.values(TONE).map((tone) => {
+    const file = path.join(ICON_DIR, `${tone}.svg`);
+    const svg = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim() : '';
+    return [tone, svg.replace(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/, '<svg width="12" height="12" aria-hidden="true"')];
+}));
+const pill = (state) => `<span class="dis-pill dis-pill--${TONE[state]}">${ICONS[TONE[state]]}${WORDS[state]}</span>`;
 
 /**
- * The HTML page: no script, inline styles only (the pages' Content-Security-Policy allows them), light and dark.
+ * The HTML page in the suite's look (S3c): no script and no inline style; /ui/style.css brings the suite's tokens,
+ * components and Inter, /ui/status.css the bars. Light only, like the rest of the suite.
  *
  * @param {ReturnType<typeof statusModel> & { version: string, now: Date }} model
  * @returns {string}
  */
 function renderStatusPage({ overall, components, version, now }) {
     const pct = (u) => (u === null ? 'no data' : `${(Math.floor(u * 10000) / 100).toFixed(2)}% uptime`);
-    const bar = (d) => `<span class="d ${d.state || 'none'}" title="${escape(`${d.day}: ${d.state ? WORDS[d.state] : 'no data'}`)}"></span>`;
-    const rows = components.map((c) => `<section class="c">
-  <div class="h"><div><strong>${escape(c.label)}</strong><small>${escape(c.help)}</small></div><span class="s ${c.state}">${WORDS[c.state]}</span></div>
-  <div class="bars" aria-label="${escape(`${c.label}, last ${c.days.length} days`)}">${c.days.map(bar).join('')}</div>
-  <div class="f"><span>${c.days.length} days ago</span><span>${pct(c.uptime)}</span><span>Today</span></div>
+    const bar = (d) => `<span class="status-day ${d.state || 'none'}" title="${escape(`${d.day}: ${d.state ? WORDS[d.state] : 'no data'}`)}"></span>`;
+    const rows = components.map((c) => `<section class="dis-card status-component">
+  <div class="status-component__head"><div><h2 class="status-component__name">${escape(c.label)}</h2><p class="dis-hint">${escape(c.help)}</p></div>${pill(c.state)}</div>
+  <div class="status-days" role="img" aria-label="${escape(`${c.label}, last ${c.days.length} days`)}">${c.days.map(bar).join('')}</div>
+  <div class="status-component__foot"><span>${c.days.length} days ago</span><span>${pct(c.uptime)}</span><span>Today</span></div>
 </section>`).join('\n');
     return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ShipScope status</title>
-<style>
-:root{--bg:#f6f7f9;--card:#fff;--fg:#15171a;--muted:#5c6168;--line:#d9dde2;--ok:#1a7f4b;--warn:#b26a00;--bad:#c21e1e;--none:#d2d6db}
-@media (prefers-color-scheme:dark){:root{--bg:#0d0f12;--card:#16191d;--fg:#eceef1;--muted:#9aa0a6;--line:#2b2e33;--ok:#2fbf71;--warn:#f0a83a;--bad:#f26b6b;--none:#33373d}}
-body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:860px;margin:0 auto;padding:32px 16px 48px;display:flex;flex-direction:column;gap:16px}
-h1{font-size:22px;margin:0}.top{padding:18px 20px;border-radius:12px;color:#fff;font-weight:600}
-.top.operational{background:var(--ok)}.top.degraded{background:var(--warn)}.top.outage{background:var(--bad)}.top.unknown{background:var(--muted)}
-.c{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
-.h{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.h small{display:block;color:var(--muted)}
-.s{font-weight:600;white-space:nowrap}.s.operational{color:var(--ok)}.s.degraded{color:var(--warn)}.s.outage{color:var(--bad)}.s.unknown{color:var(--muted)}
-.bars{display:flex;gap:2px;height:28px}.d{flex:1;border-radius:2px;background:var(--none);min-width:2px}
-.d.operational{background:var(--ok)}.d.degraded{background:var(--warn)}.d.outage{background:var(--bad)}
-.f{display:flex;justify-content:space-between;color:var(--muted);font-size:12.5px}
-footer{color:var(--muted);font-size:13px}
-</style></head>
-<body><main>
-<h1>ShipScope status</h1>
-<div class="top ${overall}">${HEADLINES[overall]}</div>
+<title>DI Release status</title>
+<link rel="icon" type="image/svg+xml" href="/ui/favicon.svg">
+<link rel="stylesheet" href="/ui/style.css">
+<link rel="stylesheet" href="/ui/status.css">
+</head>
+<body class="dis-app status-page"><main class="status">
+<header class="status-bar"><span class="dis-mark-tile dis-mark-tile--sm" aria-hidden="true"><img src="/ui/design/marks/di-release.svg" alt=""></span><span>DI Release</span></header>
+<h1 class="dis-h1">Status</h1>
+<div class="status-top status-top--${TONE[overall]}">${ICONS[TONE[overall]]}<span>${HEADLINES[overall]}</span></div>
 ${rows}
-<footer>Checked once a minute. Updated ${escape(now.toISOString().slice(0, 16).replace('T', ' '))} UTC · version ${escape(version)} · <a href="/status.json">JSON</a></footer>
+<footer class="status-foot">Checked once a minute. Updated ${escape(now.toISOString().slice(0, 16).replace('T', ' '))} UTC · version ${escape(version)} · <a href="/status.json">JSON</a></footer>
 </main></body></html>
 `;
 }
