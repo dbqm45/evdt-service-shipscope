@@ -1,8 +1,8 @@
 /** The views in the menu (dbqm45/pdi docs/plan-redesign-suity.md, decision R1): view id (`#view-<id>`) -> the address
- *  hash and the name the menu, the page title and the top bar show. */
+ *  hash, the name the menu, the page title and the top bar show, and the line under the title (`lead`, optional). */
 const VIEWS = Object.freeze({
     product: { hash: 'status', title: 'Release status' },
-    tech: { hash: 'environments', title: 'Environments' },
+    tech: { hash: 'environments', title: 'Environments', lead: 'Which version runs where, and what a user on each stage actually sees.' },
     history: { hash: 'history', title: 'Deployment history' },
     plan: { hash: 'plan', title: 'Release plan' },
     insights: { hash: 'metrics', title: 'Flow metrics' },
@@ -30,6 +30,16 @@ function switchToTab(view){
     document.getElementById('viewTitle').textContent = title;
     document.getElementById('crumbView').textContent = title;
     document.title = `DI Release — ${title}`;
+    const lead = document.getElementById('viewLead');
+    if (lead) {
+        lead.textContent = VIEWS[view].lead || '';
+        lead.hidden = !VIEWS[view].lead;
+    }
+    // Environments' own buttons (S3a): Compare QA → PROD and Delivery summary.
+    const techActions = document.getElementById('techActions');
+    if (techActions) {
+        techActions.hidden = view !== 'tech';
+    }
     // Environments and Deployment history have nothing scoped per-PI (component × environment matrix, deployment
     // timeline, flat flag list) — the global PI selector would be a dead control there, so it's hidden rather than
     // shown but inert.
@@ -352,6 +362,10 @@ async function init(){
     };
 
     document.getElementById('filterFlagSource').onchange = renderFlags;
+    const compare = document.getElementById('compareStages');
+    if (compare) {
+        compare.onclick = compareQaProd;
+    }
 
     document.getElementById('timeline').addEventListener('scroll', function(){
         if (this.scrollTop + this.clientHeight >= this.scrollHeight - 100) {
@@ -363,7 +377,6 @@ async function init(){
         }
     });
 
-    renderSummaryCards();
     renderMatrix();
     renderTimeline();
     renderFlags();

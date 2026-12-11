@@ -1,7 +1,7 @@
 // Layout of the dashboard in a real browser (Chromium through Playwright). The root tests load docs/app-*.js into a
 // stub DOM that does not lay anything out, so what depends on measured sizes is checked here: the matrix's
-// row-for-row alignment across the environment cards (equalizeComponentRowHeights) and the flags lists scrolled
-// together (syncFlagsScroll), every view of the menu rendering without a script error and without a horizontal
+// row-for-row alignment across the environment cards (equalizeComponentRowHeights), the drift panel's buttons
+// (Compare QA → PROD, Show diff), every view of the menu rendering without a script error and without a horizontal
 // scrollbar, and the suite's shell (the menu, folded on a phone).
 // The page is docs/index.html over file://, so it shows the built-in FALLBACK sample data and fetches nothing.
 // Run: npm ci && npx playwright install chromium && npm test (in browser-test/). CHROMIUM_PATH picks another
@@ -72,26 +72,32 @@ test('the matrix keeps each component on one line across the three environment c
         assert.ok(row.every((r) => close(r.height, row[0].height)), `row ${i} heights: ${row.map((r) => r.height).join(', ')}`);
         assert.ok(row.every((r) => close(r.top, row[0].top)), `row ${i} offsets: ${row.map((r) => r.top).join(', ')}`);
     });
-    assert.ok(cards[0].every((r) => r.height >= 70 - 0.5), 'every row keeps its 70px minimum');
+    assert.ok(cards[0].every((r) => r.height >= 64 - 0.5), 'every row keeps its 64px minimum');
     assert.deepStrictEqual(errors, []);
 });
 
-test('scrolling one environment card\'s flags list scrolls the others to the same place', async (t) => {
-    const { page } = await open(t, { tab: 'tech' });
-    const lists = page.locator('#matrix .env-flags-scroll');
-    assert.strictEqual(await lists.count(), 3);
-    const scrollable = await lists.first().evaluate((el) => el.scrollHeight > el.clientHeight + 40);
-    assert.ok(scrollable, 'the sample flags overflow the list, so it can scroll');
+test('the drift panel: Compare QA → PROD narrows it, Show diff opens the modal, Show all stages widens it again', async (t) => {
+    const { page, errors } = await open(t, { tab: 'tech' });
+    const items = () => page.locator('#driftPanel .dis-attn').count();
+    const all = await items();
+    assert.ok(all > 0, 'the sample data has drift between stages');
+    assert.ok(await page.isVisible('#compareStages'));
 
-    const scrollTops = () => lists.evaluateAll((els) => els.map((el) => el.scrollTop));
-    for (const [index, to] of [[0, 40], [2, 15]]) {
-        await lists.nth(index).evaluate((el, y) => { el.scrollTop = y; }, to);
-        await page.waitForFunction((y) => [...document.querySelectorAll('#matrix .env-flags-scroll')].every((el) => el.scrollTop === y), to);
-        assert.deepStrictEqual(await scrollTops(), [to, to, to]);
-        // The other lists answer with scroll events of their own a frame later; let them land before the next jump.
-        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-        assert.deepStrictEqual(await scrollTops(), [to, to, to]);
-    }
+    await page.click('#compareStages');
+    assert.ok(await page.isVisible('#driftPanel [data-drift-all]'));
+    const narrowed = await items();
+    assert.ok(narrowed > 0 && narrowed <= all, `QA → PROD: ${narrowed} of ${all}`);
+    assert.ok(!(await page.textContent('#driftPanel')).includes('TEST → QA'));
+
+    await page.click('#driftPanel [data-drift-diff]');
+    assert.ok(await page.isVisible('#driftModal'));
+    assert.ok((await page.textContent('#driftModal')).includes('What this does not show'));
+    await page.keyboard.press('Escape');
+
+    await page.click('#driftPanel [data-drift-all]');
+    assert.strictEqual(await items(), all);
+    assert.ok(await page.isVisible('#recentDeploys .recent-table'));
+    assert.deepStrictEqual(errors, []);
 });
 
 for (const tab of TABS) {
@@ -110,7 +116,7 @@ test('the menu: the address names the view, a click on a matrix row opens its De
     const { page, errors } = await open(t, { tab: 'tech' });
     assert.strictEqual(new URL(page.url()).hash, '#environments');
     assert.strictEqual(await page.textContent('#viewTitle'), 'Environments');
-    await page.click('#matrix .env-card:last-child .comp-row');
+    await page.click('#matrix .env-card:last-child .comp-row:not(.comp-row-empty)');
     assert.strictEqual(new URL(page.url()).hash, '#history');
     assert.ok(await page.isVisible('#view-history #timeline'));
     assert.strictEqual(await page.inputValue('#filterEnv'), 'prod');

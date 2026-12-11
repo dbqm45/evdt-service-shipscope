@@ -21,6 +21,11 @@ const READERS = {
     'data-skipped': 'app-technical-matrix',
     'data-same-version': 'app-technical-matrix',
     'data-diff': 'app-technical-matrix',
+    'data-cell-env': 'app-technical-matrix',
+    'data-component': 'app-technical-matrix',
+    'data-drift-diff': 'app-technical-matrix',
+    'data-drift-all': 'app-technical-matrix',
+    'data-open-flag': 'app-technical-matrix',
     'data-key': 'app-product',
     'data-epic-key': 'app-product',
     'data-group-key': 'app-technical-timeline',
@@ -29,8 +34,8 @@ const READERS = {
     'data-copy-notes': 'app-release-notes',
     'data-tile-key': null,
 };
-// The drift button's attributes reach openDriftModal() through `{ ...infoBtn.dataset }`, not one by one.
-const DRIFT_ATTRS = ['data-env', 'data-behind', 'data-skipped', 'data-same-version', 'data-diff'];
+// "Show diff"'s attributes reach openDriftModal() through its dataset (without the data-drift-diff marker), not one by one.
+const DRIFT_ATTRS = ['data-env', 'data-behind', 'data-skipped', 'data-same-version', 'data-diff', 'data-cell-env', 'data-component'];
 
 const camel = attr => attr.slice('data-'.length).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
 const attrsOf = markup => [...markup.matchAll(/\s(data-[a-z-]+)(?:="([^"]*)")?/g)].map(m => ({ name: m[1], value: m[2] ?? '' }));
@@ -81,19 +86,18 @@ test('each listed reader still reads its attribute', () => {
     }
 });
 
-test('the drift button carries exactly what openDriftModal() takes from its dataset', () => {
+test('"Show diff" carries exactly what openDriftModal() takes from its dataset', () => {
     const { run } = load();
-    const button = run(`DriftNoteButton({ env: 'qa', behind: '3', skipped: '1', sameVersion: true, diffJson: JSON.stringify({ files: 2, paths: ['a', 'b'] }) })`);
-    const dataset = Object.fromEntries(attrsOf(button).map(a => [camel(a.name), unescape(a.value)]));
+    const button = run(`DriftDiffButton({ env: 'QA', behind: 3, skipped: 1, sameVersion: true, diff: JSON.stringify({ files: 2, paths: ['a', 'b'] }), cellEnv: 'prod', component: 'svc' })`);
+    const dataset = Object.fromEntries(attrsOf(button).filter(a => a.name !== 'data-drift-diff').map(a => [camel(a.name), unescape(a.value)]));
 
     assert.deepEqual(Object.keys(dataset).sort(), DRIFT_ATTRS.map(camel).sort());
     assert.deepEqual(JSON.parse(dataset.diff), { files: 2, paths: ['a', 'b'] }, 'the diff survives escaping');
 
     const matrix = source('app-technical-matrix');
-    assert.match(matrix, /openDriftModal\(\{ \.\.\.infoBtn\.dataset, cellEnv: env, component: comp \}\)/, 'the click passes the dataset on');
+    assert.match(matrix, /const \{ driftDiff, \.\.\.modal \} = diffBtn\.dataset;\s*openDriftModal\(modal\);/, 'the click passes the dataset on');
     const params = /function openDriftModal\(\{([^}]*)\}\)/.exec(matrix)[1].split(',').map(p => p.trim().split(/\s*=/)[0]);
-    assert.deepEqual(params.filter(p => !['cellEnv', 'component'].includes(p)).sort(), Object.keys(dataset).sort(),
-        'openDriftModal() destructures the same names the button writes');
+    assert.deepEqual(params.sort(), Object.keys(dataset).sort(), 'openDriftModal() destructures the same names the button writes');
 });
 
 test('data-stop-click on a real link stops the click in the capture phase', () => {

@@ -78,7 +78,7 @@ test('Release Notes render several rows without stray commas and escape hostile 
     assert.ok(html('releaseNotesBody').includes('&lt;img'), 'expected the title to appear escaped');
 });
 
-test('Technical view renders summary, matrix, timeline and flags without stray commas and escapes hostile fields', () => {
+test('Environments renders the cards, drift panel, recent deployments, timeline and flags without stray commas and escapes hostile fields', () => {
     const { ctx, html, created } = loadApp();
 
     seed(ctx);
@@ -93,10 +93,11 @@ test('Technical view renders summary, matrix, timeline and flags without stray c
     state.flagStates = { '${EVIL}': { prod: { build: { enabled: true, changedAt: '2026-01-01', changedBy: '${EVIL}' } } }, k2: {} };
     state.issueStatusIndex = {};
     state.componentsOrder = [{ name: '${EVIL}', description: '${EVIL}', featureFlagsIncluded: false }];
-    renderSummaryCards(); renderMatrix(); renderTimeline(); renderFlags();`, ctx);
+    renderMatrix(); renderTimeline(); renderFlags();`, ctx);
 
     const outputs = {
-        summaryGrid: html('summaryGrid'),
+        driftPanel: html('driftPanel'),
+        recentDeploys: html('recentDeploys'),
         timeline: html('timeline'),
         flags: html('flags'),
         matrix: created.map(el => String(el.innerHTML)).join('\n'),
@@ -112,7 +113,9 @@ test('Technical view renders summary, matrix, timeline and flags without stray c
     assert.ok(outputs.timeline.includes('&lt;img'), 'expected hostile fields to appear escaped');
     assert.ok(outputs.timeline.includes('a=1&amp;b=&quot;2&quot;'), 'expected URLs to be attribute-escaped');
     assert.ok(outputs.groupOpen.includes('deploy-group-item'), 'expected the expanded group to list its runs');
-    assert.ok(outputs.matrix.includes('comp-row') || outputs.matrix.includes('comp-name'), 'expected matrix rows');
+    assert.ok(outputs.matrix.includes('comp-name'), 'expected the cards\' service rows');
+    assert.ok(outputs.driftPanel.includes('drift-item-files'), 'expected the drift panel to list the drift');
+    assert.ok(outputs.recentDeploys.includes('Failed') && outputs.recentDeploys.includes('&lt;img'), 'expected the recent deployments, escaped');
     assert.equal(outputs.flags.split('class="ff-row"').length - 1, 2, 'expected one card per flag');
 });
 

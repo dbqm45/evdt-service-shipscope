@@ -131,7 +131,7 @@ test('fallback boot: init renders everything from the built-in dataset and picks
     assert.ok(comps.includes('evapl-service-frontend'));
 
     // views rendered
-    for (const id of ['summaryGrid', 'timeline', 'flags', 'pvSummary', 'issueBody', 'releaseNotesBody']) {
+    for (const id of ['driftPanel', 'recentDeploys', 'timeline', 'flags', 'pvSummary', 'issueBody', 'releaseNotesBody']) {
         assert.ok(String(boxes[id].innerHTML).length > 0, `${id} rendered`);
     }
     assert.equal(boxes.statusBadgeLabel.textContent, 'Sample');

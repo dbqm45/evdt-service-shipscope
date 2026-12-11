@@ -55,8 +55,15 @@
     <p class="setup-banner" id="setupBanner" hidden>This workspace has no data yet. <a href="settings#getting-started">Finish setting it up →</a></p>
 
     <div class="view-head">
-        <h1 class="dis-h1 view-title" id="viewTitle">Environments</h1>
+        <div class="view-titles">
+            <h1 class="dis-h1 view-title" id="viewTitle">Environments</h1>
+            <p class="view-lead" id="viewLead">Which version runs where, and what a user on each stage actually sees.</p>
+        </div>
         <div class="view-controls">
+            <div class="view-actions" id="techActions">
+                <button type="button" class="dis-btn" id="compareStages">Compare QA → PROD</button>
+                <a class="dis-btn dis-btn--primary" href="#summary">Delivery summary <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+            </div>
             <div class="ctrl-select" id="globalPiSelectWrap">
                 <label for="globalPiSelect">PI</label>
                 <select id="globalPiSelect"></select>
@@ -119,11 +126,9 @@
     </div>
 
     <div class="view" id="view-tech">
-        <div class="summary-grid" id="summaryGrid"></div>
-        <div class="drift-legend">
-            <span title="The files of this environment's deployed commit differ from the earlier environment's (compared as git trees, minus the component's ignorable paths). Click for details."><svg viewBox="0 0 16 16" width="12" height="12" fill="none" aria-hidden="true"><path d="M8 2.3 14.3 13a1 1 0 0 1-.87 1.5H2.57A1 1 0 0 1 1.7 13L8 2.3Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M8 6.5v3.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><circle cx="8" cy="11.8" r="0.9" fill="currentColor"/></svg>"Diff to ENV" — files differ</span>
-        </div>
         <div class="matrix" id="matrix"></div>
+        <section class="dis-frame drift-panel" id="driftPanel" aria-label="Drift between stages"></section>
+        <section class="dis-frame recent-deploys" id="recentDeploys" aria-label="Recent deployments"></section>
         <div class="flags-section">
             <div class="panel">
                 <div class="panel-head">

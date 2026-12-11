@@ -80,10 +80,20 @@ a deliberate signal. A deploy straight from a feature-branch commit usually ends
 exists. Only a verified Release/tag (or the SHA) is used for GitHub comparisons; a version taken from a message is
 shown, not trusted. (`server/lib/version-resolution.js`.)
 
-### What does "Diff to TEST" mean, and when does it show up?
+### What does a service's state on an environment card mean?
 
-An environment card shows **"Diff to TEST"** (or "Diff to QA" — the previous stage in `test` → `qa` → `prod`) only
-when the **code** of its current deployment differs from that environment's. Click it for details.
+Each service on a stage has one state: **Failed** when its newest deployment there failed (the version still
+running is shown), **Rolled back** when the running deployment is a rollback ("was …" names the version it
+replaced), otherwise by its flags on that stage: **Released** when every flag of the service is on, **Hidden** when
+every one is off, **Partial** when some are on or partly rolled out, and **Deployed** when it has no flag ShipScope
+knows. The tooltip gives the counts. (`serviceStageState()` in `docs/app-technical-matrix.js`.)
+
+### What does "Drift between stages" list, and when does a service show up there?
+
+The panel below the cards lists each service whose **code** on a stage differs from the stage before it
+(`test` → `qa` → `prod`), and the "FE on, BE off" warnings: a frontend shows a change while a backend it needs has
+its flag off or lacks the code. **Compare QA → PROD** narrows the list to what PROD lacks of QA. **Show diff** opens
+the details; **Open flag** opens the flag in the list below.
 
 How it is decided for each pair of environments:
 

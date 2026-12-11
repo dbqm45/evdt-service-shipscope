@@ -24,10 +24,41 @@ test('classNames drops falsy parts', () => {
     assert.equal(run(`classNames('a', '', null, 'b', false)`), 'a b');
 });
 
-test('SummaryCard renders the tone modifier only when set, and escapes values', () => {
-    assert.match(run(`SummaryCard({ label: 'L', value: '1', note: 'n' })`), /<span class="summary-note">n<\/span>/);
-    assert.match(run(`SummaryCard({ label: 'L', value: '1', note: 'n', tone: 'warn' })`), /class="summary-note summary-note-warn"/);
-    assert.match(run(`SummaryCard({ label: '<b>', value: '1', note: 'n' })`), /&lt;b&gt;/);
+test('Environments (S3a): the env card head, a service row with its state pill, and the drift panel', () => {
+    const head = run(`EnvCardHeader({ env: 'prod', lastDeploy: 'last deploy 2 hr ago', serviceCount: 1 })`);
+    assert.match(head, /class="env-chip env-chip-prod" aria-hidden="true">PROD</);
+    assert.match(head, /class="env-name">PROD</);
+    assert.match(head, /1 service</);
+    assert.match(run(`EnvCardHeader({ env: 'test', lastDeploy: 'x', serviceCount: 2 })`), /class="env-name">test<.*2 services/s);
+
+    // Never a colour alone (the suite's rule 3): the state's icon, then its word.
+    assert.equal(run(`StagePill({ label: 'Hidden', tone: 'neutral', title: 'T' })`), `<span class="dis-pill dis-pill--neutral" title="T">${run('STATE_ICONS.neutral')}Hidden</span>`);
+    const row = run(`ServiceRowContent({ name: '<b>', description: 'd', version: 'v1', note: 'was v2', pill: StagePill({ label: 'Rolled back', tone: 'problem' }) })`);
+    assert.match(row, /title="d"><span class="comp-name-text">&lt;b&gt;</);
+    assert.match(row, /class="comp-version">v1 · was v2</);
+    assert.match(row, /dis-pill--problem/);
+    assert.match(run(`ServiceRowContent({ name: 'a', version: '', note: 'not deployed', pill: '' })`), /class="comp-version">not deployed</);
+
+    const panel = run(`DriftPanel({ count: 1, empty: 'none', items: [DriftItem({ kind: 'flag', title: '<t>', detail: 'd', tag: 'FE on, BE off', action: OpenFlagButton({ flag: 'k' }) })] })`);
+    assert.match(panel, /Drift between stages<\/span><span class="drift-count">1</);
+    assert.match(panel, /dis-attn__icon--problem/);
+    assert.match(panel, /&lt;t&gt;/);
+    assert.match(panel, /data-open-flag="k">Open flag</);
+    assert.ok(!panel.includes('data-drift-all'), 'no "Show all stages" without a narrowed scope');
+    const narrowed = run(`DriftPanel({ count: 0, scope: 'QA → PROD', empty: 'nothing here', items: [] })`);
+    assert.match(narrowed, /drift-scope">QA → PROD</);
+    assert.match(narrowed, /data-drift-all>Show all stages</);
+    assert.match(narrowed, /<p class="drift-empty">nothing here<\/p>/);
+});
+
+test('RecentDeploysTable lists rows with a state pill and links to the history; empty without rows', () => {
+    const table = run(`RecentDeploysTable({ rows: [{ title: 'svc v1', sub: 'by a · 1 hr ago', env: 'PROD', items: 'A-1', status: { label: 'Succeeded', tone: 'ok' }, duration: '4m 0s' }] })`);
+    assert.match(table, /href="#history">All deployments ›</);
+    assert.match(table, /<th scope="col">Deployment<\/th>/);
+    assert.match(table, /recent-title">svc v1</);
+    assert.match(table, /dis-pill dis-pill--ok/);
+    assert.match(table, /class="num">4m 0s</);
+    assert.match(run(`RecentDeploysTable({ rows: [] })`), /No deployments yet\./);
 });
 
 test('Tag: plain, titled and icon variants', () => {

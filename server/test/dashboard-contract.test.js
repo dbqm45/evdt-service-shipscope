@@ -160,11 +160,13 @@ test('the frontend reads what the syncs stored: release status by sub-task and b
     // version / resolvedRef and driftBehind on each environment's latest record, read by the matrix.
     assert.strictEqual(ev(`currentVersion(${JSON.stringify(component)}, 'qa').version`), 'v1.0.0');
     assert.strictEqual(ev(`currentVersion(${JSON.stringify(component)}, 'test').version`), 'v1.1.0');
-    const button = ev(`String(driftNotesHtml(currentVersion(${JSON.stringify(component)}, 'qa').driftBehind))`);
-    assert.match(button, /Diff to TEST/);
-    assert.match(button, /data-behind="1"/);
-    assert.match(button, /src\/a\.js/, 'the file diff reaches the drift modal');
-    assert.strictEqual(ev(`String(driftNotesHtml(currentVersion(${JSON.stringify(component)}, 'test').driftBehind))`), '', 'the newer environment has no drift');
+    // The drift panel (S3a) turns it into an item whose "Show diff" carries what the modal reads.
+    const drift = ev(`stageDriftItems().filter(i => i.component === ${JSON.stringify(component)})`);
+    assert.deepStrictEqual(drift.map((i) => [i.from, i.to]), [['test', 'qa']], 'only QA differs; the newest stage has nothing before it');
+    assert.match(drift[0].title, /TEST and QA differ in/);
+    assert.strictEqual(drift[0].modal.behind, 1);
+    assert.match(drift[0].modal.diff, /src\/a\.js/, 'the file diff reaches the drift modal');
+    assert.match(ev(`String(DriftDiffButton(${JSON.stringify(drift[0].modal)}))`), /data-behind="1"/);
 
     // issueDeployments outlives retention: with no live deployment records the Story still counts as on qa.
     run('state.deployments = []');
