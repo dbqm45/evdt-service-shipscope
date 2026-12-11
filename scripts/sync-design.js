@@ -3,9 +3,9 @@
 //
 // It gives ShipScope the suite's look (S1 of the redesign): docs/style.css imports design/tokens.css and declares the
 // Inter files of design/fonts/ (the server serves them at /ui/design/ and /t/<tenantId>/design/, a file:// preview
-// reads them from disk). The app switcher (contract 0.38.0) also uses the shared dis-* classes, the marks and the grid
-// icon: the server folds tokens.css and components.css into /ui/suite-menu.css with the tokens scoped to the menu
-// (server/lib/dashboard-assets.js).
+// reads them from disk). S2 adds components.css (the shared dis-* classes of the shell, imported by every page), the
+// state icons (copied into docs/app-icons.js STATE_ICONS), the menu icon and the app's mark; the app switcher
+// (contract 0.38.0) uses the marks and the grid icon (server/lib/dashboard-assets.js).
 // design/ has no version of its own, so the pin (scripts/design-pin.json) names a commit of di-contract's main.
 //
 //   node scripts/sync-design.js sync  [--source DIR]   # copy FILES from design/ of the pinned commit
@@ -28,8 +28,11 @@ const TARGET = path.join(ROOT, 'docs', 'design');
 // The marks of the suite's applications: the file name is the client id in the suite's identity service.
 const MARKS = ['di-admin', 'di-channels', 'di-decision', 'di-definition', 'di-quality', 'di-release', 'di-release-control', 'sprintdeck'];
 // Inter, served by ShipScope itself (no font host): the two woff2 files and their licence.
+// The five states of a pill (docs/app-icons.js STATE_ICONS draws them inline, file:// cannot fetch an icon to colour),
+// the phone menu button and the app switcher's grid.
+const ICONS = ['ok', 'progress', 'waiting', 'problem', 'neutral', 'menu', 'grid'];
 const FONTS = ['fonts/inter-latin.woff2', 'fonts/inter-latin-ext.woff2', 'fonts/OFL.txt'];
-const FILES = ['tokens.css', 'components.css', ...MARKS.map((m) => `marks/${m}.svg`), 'icons/grid.svg', ...FONTS];
+const FILES = ['tokens.css', 'components.css', ...MARKS.map((m) => `marks/${m}.svg`), ...ICONS.map((i) => `icons/${i}.svg`), ...FONTS];
 
 /** @param {string} [file] @returns {{ repo: string, commit: string }} */
 function readPin(file = PIN) {

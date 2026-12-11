@@ -22,6 +22,17 @@ const ICONS = Object.freeze({
     arrowRight: raw('<svg class="arrow-right" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>'),
 });
 
+/** The suite's five states (docs/design/icons/*.svg, the pinned copy: the same shapes, drawn inline so they take the
+ *  pill's colour and load over file://; test/app-components.test.js compares them with the files). A state is never
+ *  a colour or a dot alone (plan-redesign-suity.md, rule 3). */
+const STATE_ICONS = Object.freeze({
+    ok: raw('<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>'),
+    progress: raw('<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/></svg>'),
+    waiting: raw('<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>'),
+    problem: raw('<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5M12 17.5h.01"/></svg>'),
+    neutral: raw('<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12h12"/></svg>'),
+});
+
 /** How many of the 3 ascending bars are lit for a given environment — test/qa/prod map to stage 1/2/3
  *  of the promotion chain, so the icon reads as "how far along" at a glance. Used everywhere an
  *  environment is labeled (env card titles, deployment env badges, Product view column headers) so the

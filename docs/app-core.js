@@ -59,11 +59,13 @@ const collapsedEpics = new Set();
 const ISSUE_PAGE_SIZE = 20;
 let visibleIssueCount = ISSUE_PAGE_SIZE;
 
+/** Dates and times as everywhere in the suite (plan-redesign-suity.md, W9): en-GB, "10 Dec 2026", a 24-hour "14:05". */
+const DATE_LOCALE = 'en-GB';
 function fmtDateShort(iso){
-    return new Date(iso).toLocaleDateString('pl-PL',{day:'2-digit',month:'2-digit',year:'numeric'});
+    return new Date(iso).toLocaleDateString(DATE_LOCALE,{day:'numeric',month:'short',year:'numeric'});
 }
 function fmtTime(iso){
-    return new Date(iso).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'});
+    return new Date(iso).toLocaleTimeString(DATE_LOCALE,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 }
 /** Calendar-day identity for grouping (day headers, consecutive-deploy collapsing) — deliberately not
  *  ISO/UTC-based, so "today"/"yesterday" match the viewer's own local calendar day. */
@@ -72,8 +74,7 @@ function dayKey(iso){
 
     return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 }
-/** "Today · Friday, 28.09.2026" / "Yesterday · ..." / "Wednesday, 17.09.2026" — weekday name is
- *  deliberately English regardless of the rest of the app's pl-PL date formatting, matching the design. */
+/** "Today · Friday, 9 Oct 2026" / "Yesterday · ..." / "Wednesday, 17 Sept 2026" (en-GB, W9). */
 function dayHeadLabel(iso){
     const d = new Date(iso);
     const today = new Date();
@@ -82,8 +83,8 @@ function dayHeadLabel(iso){
     yesterday.setDate(today.getDate() - 1);
 
     const sameDay = (a, b) => dayKey(a) === dayKey(b);
-    const weekday = d.toLocaleDateString('en-US', { weekday: 'long' });
-    const dateStr = `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
+    const weekday = d.toLocaleDateString(DATE_LOCALE, { weekday: 'long' });
+    const dateStr = fmtDateShort(iso);
 
     if (sameDay(d, today)) {
         return `Today · ${weekday}, ${dateStr}`;

@@ -141,7 +141,7 @@ function renderReleaseNotes(){
             return DeliverySprintCard({
                 sprintKey: s.key,
                 day: at ? String(at.getDate()).padStart(2, '0') : '—',
-                month: at ? at.toLocaleDateString('en-US', { month: 'short' }).toUpperCase() : '',
+                month: at ? at.toLocaleDateString(DATE_LOCALE, { month: 'short' }).toUpperCase() : '',
                 title: s.sprint,
                 isCurrent: s.isCurrent,
                 countsText: notesCountsText(s),

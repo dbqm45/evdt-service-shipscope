@@ -26,7 +26,8 @@ const emptyDashboardData = () => ({
  */
 async function loadApiData(tenantId){
     const badge = document.getElementById('statusBadge');
-    // Only the server has a settings page (/t/<tenantId>/settings); on GitHub Pages the link stays hidden.
+    // Only the server has a settings page (/t/<tenantId>/settings): the menu's Workspace group shows only here.
+    document.querySelectorAll('.workspace-nav').forEach((el) => { el.hidden = false; });
     const settingsLink = document.getElementById('settingsLink');
     if (settingsLink) {
         settingsLink.hidden = false;
@@ -65,6 +66,8 @@ async function loadApiData(tenantId){
         ? 'source: sample data'
         : data.lastSyncedAt ? `synced ${fmtTime(data.lastSyncedAt)} · source: ShipScope API` : 'source: ShipScope API';
 
+    showWorkspace(data.workspace);
+
     // A new workspace's dashboard is empty: point at what's left to set up rather than a blank page.
     const nothingYet = !(data.deployments || []).length && !Object.keys(data.flagsMeta || {}).length && !((data.jiraIndex || {}).pis || []).length;
     const setupBanner = document.getElementById('setupBanner');
@@ -74,6 +77,20 @@ async function loadApiData(tenantId){
 
     // `jiraBrowseUrl: null` until Jira is connected: issue keys are then shown unlinked.
     return { ...emptyDashboardData(), jiraBrowseUrl: null, ...data, isFallback: false };
+}
+
+/** The workspace's name and the person's role in it, in the menu and the top bar (`workspace` of the dashboard data). */
+function showWorkspace(workspace){
+    if (!workspace || typeof workspace.name !== 'string') {
+        return;
+    }
+    const role = workspace.role === 'admin' ? 'Admin' : 'Member';
+    [['workspaceName', workspace.name], ['crumbWorkspace', workspace.name], ['workspaceRole', role]].forEach(([id, text]) => {
+        const el = document.getElementById(id);
+        if (el) {
+            el.textContent = text;
+        }
+    });
 }
 
 async function loadData(){

@@ -73,7 +73,7 @@ function fmtDateTime(value){
         return '—';
     }
     const d = new Date(value);
-    return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('pl-PL', { dateStyle: 'short', timeStyle: 'short' });
+    return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 }
 
 function sectionMessage(section){
@@ -93,6 +93,7 @@ const SETTINGS_ICONS = {
     jira: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/>'),
     flags: svg('<path d="M5 21V4h11l-2 4 2 4H5"/>'),
     sources: svg('<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>'),
+    pdi: svg('<path d="M9 15l6-6"/><path d="M11 6l1.5-1.5a3.5 3.5 0 0 1 5 5L16 11"/><path d="M13 18l-1.5 1.5a3.5 3.5 0 0 1-5-5L8 13"/>'),
     danger: svg('<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>'),
     plus: svg('<path d="M12 5v14M5 12h14"/>'),
     edit: svg('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'),
@@ -389,12 +390,33 @@ function SetupCard({ steps, hidden = false }){
 // (a step with a button), red when one has a problem.
 const PAGE_STEPS = { members: ['team'], github: ['github-app', 'repos', 'deployments'], jira: ['jira', 'boards'], sources: ['flags'] };
 
+/** The dashboard's views in the settings page's menu (the same menu, decision R1 of the suite's redesign): address on
+ *  the dashboard, label; Release plan only with pdi, Flow metrics only when the workspace shows Insights. */
+const RELEASE_VIEWS = [
+    { href: './#status', label: 'Release status', icon: '<path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/>' },
+    { href: './#environments', label: 'Environments', icon: '<rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01"/>' },
+    { href: './#history', label: 'Deployment history', icon: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>' },
+    { href: './#plan', label: 'Release plan', icon: '<path d="M4 6h10M4 12h16M4 18h7"/><circle cx="17" cy="6" r="2"/><circle cx="14" cy="18" r="2"/>', when: 'pdi' },
+    { href: './#metrics', label: 'Flow metrics', icon: '<path d="M6 20v-6M12 20V6M18 20v-10"/>', when: 'insights' },
+    { href: './#summary', label: 'Delivery summary', icon: '<path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5"/><path d="M9 13h6M9 17h6"/>' },
+];
+
+/** The label of a settings page (the top bar's last crumb). */
+function pageLabel(page){
+    if (page === 'getting-started') {
+        return 'Getting started';
+    }
+    const found = PAGES.flatMap((g) => g.items).find((p) => p.id === page);
+    return found ? found.label : 'Settings';
+}
+
 /**
- * The sidebar: the workspace, the pages by group with their counts, and the Setup card for admins.
+ * The menu (the suite's dis-sidebar, inside .dis-menu): the workspace, the dashboard's views, the settings pages by
+ * group with their counts, and the Setup card for admins.
  *
- * @param {{ page: string, tenant: { name: string, role: string }, admin: boolean, counts: Object<string, number|undefined>, steps: object[], hidden?: boolean }} props
+ * @param {{ page: string, tenant: { name: string, role: string }, admin: boolean, counts: Object<string, number|undefined>, steps: object[], hidden?: boolean, release?: { pdi?: boolean, insights?: boolean } }} props
  */
-function renderSidebar({ page, tenant, admin, counts, steps, hidden = false }){
+function renderSidebar({ page, tenant, admin, counts, steps, hidden = false, release = {} }){
     const tone = (id) => {
         const own = steps.filter((st) => (PAGE_STEPS[id] || []).includes(st.id));
         if (own.some((st) => st.state === 'problem')) {
@@ -403,22 +425,29 @@ function renderSidebar({ page, tenant, admin, counts, steps, hidden = false }){
         return own.some((st) => st.state !== 'done' && st.href && st.cta) ? 'warn' : '';
     };
     const count = (id) => (typeof counts[id] === 'number'
-        ? html`<span class="${tone(id) ? `settings-count ${tone(id)}` : 'settings-count'}">${counts[id]}</span>` : '');
+        ? html`<span class="${tone(id) ? `dis-count settings-count ${tone(id)}` : 'dis-count settings-count'}">${counts[id]}</span>` : '');
+    const views = RELEASE_VIEWS.filter((v) => !v.when || release[v.when]);
+    const releaseNav = html`<nav class="dis-sidebar__group" aria-label="Release"><div class="dis-sidebar__label">Release</div>
+        ${views.map((v) => html`<a class="dis-snav" href="${v.href}">${svg(v.icon)}<span class="dis-snav__label">${v.label}</span></a>`)}
+    </nav>`;
     const groups = PAGES.map((g) => {
         const items = g.items.filter((p) => admin || !p.admin);
         if (!items.length) {
             return '';
         }
-        return html`<div class="settings-nav-group"><div class="settings-nav-label">${g.group}</div>
-            ${items.map((p) => html`<a href="#${p.id}" class="${p.id === page ? 'settings-nav-item active' : 'settings-nav-item'}" ${p.id === page ? raw('aria-current="page"') : ''}>${SETTINGS_ICONS[p.id]}<span>${p.label}</span>${count(p.id)}</a>`)}
-        </div>`;
+        return html`<nav class="dis-sidebar__group" aria-label="${g.group}"><div class="dis-sidebar__label">${g.group}</div>
+            ${items.map((p) => html`<a href="#${p.id}" class="${p.id === page ? 'dis-snav is-active' : 'dis-snav'}" ${p.id === page ? raw('aria-current="page"') : ''}>${SETTINGS_ICONS[p.id]}<span class="dis-snav__label">${p.label}</span>${count(p.id)}</a>`)}
+        </nav>`;
     });
     const members = counts.members;
-    return html`<div class="settings-workspace">
-            <span class="settings-avatar">${initials(tenant.name)}</span>
-            <div><strong>${tenant.name}</strong><span>You are ${tenant.role}${typeof members === 'number' ? ` · ${members} member${members === 1 ? '' : 's'}` : ''}</span></div>
+    return html`<div class="dis-ws">
+            <span class="settings-avatar" aria-hidden="true">${initials(tenant.name)}</span>
+            <span class="dis-ws__text"><span class="dis-ws__name">${tenant.name}</span><span class="dis-ws__org">You are ${tenant.role}${typeof members === 'number' ? ` · ${members} member${members === 1 ? '' : 's'}` : ''}</span></span>
         </div>
-        <nav class="settings-nav" aria-label="Settings">${groups}</nav>
+        ${releaseNav}
+        <div class="dis-sidebar__rule"></div>
+        ${groups}
+        <div class="dis-sidebar__spacer"></div>
         ${admin ? SetupCard({ steps, hidden }) : ''}`;
 }
 
@@ -1558,7 +1587,8 @@ function renderSettings(){
     };
     return {
         page: pages[page](),
-        sidebar: renderSidebar({ page, tenant: s.tenant, admin, counts, steps, hidden }),
+        sidebar: renderSidebar({ page, tenant: s.tenant, admin, counts, steps, hidden, release: { pdi, insights: Boolean(s.workspace && s.workspace.settings && s.workspace.settings.insightsEnabled) } }),
+        label: pageLabel(page),
     };
 }
 
@@ -1566,9 +1596,19 @@ function rerender(){
     const root = document.getElementById('settingsRoot');
     const side = document.getElementById('settingsSidebar');
     if (root && side) {
-        const { page, sidebar } = renderSettings();
+        const { page, sidebar, label } = renderSettings();
         root.innerHTML = page;
         side.innerHTML = sidebar;
+        const crumb = document.getElementById('crumbPage');
+        if (crumb) {
+            crumb.textContent = label;
+        }
+        document.title = `DI Release — ${label}`;
+        // On a phone the menu is folded open by its checkbox: close it once a page is chosen.
+        const toggle = document.getElementById('appMenu');
+        if (toggle) {
+            toggle.checked = false;
+        }
     }
 }
 
@@ -2181,7 +2221,6 @@ async function initSettings(){
     if (typeof initSuiteSwitcher === 'function') {
         initSuiteSwitcher({ tenantId: SETTINGS_TENANT_ID, slot: document.getElementById('suiteApps') });
     }
-    document.title = `ShipScope — ${settingsState.tenant.name} settings`;
     wireEvents(document.getElementById('settingsApp'));
     // Each page is a hash (#github, ...): switching re-renders from what is loaded. Asking for the checklist (the
     // Setup card, the dashboard's "finish setting up") brings it back if it was hidden.
@@ -2202,7 +2241,7 @@ async function initSettings(){
 }
 
 if (typeof module !== 'undefined') {
-    module.exports = { onboardingSteps, SourceStatus, tokenState, TokenLine, renderGettingStarted, SetupCard, renderSidebar, pageFromHash, repoBadge, initials, renderGeneral, AuditEvents, AUDIT_EVENT_LABELS, OidcFields, oidcOf, renderMembers, renderPdi, renderDangerZone, renderGitHub, renderJira, renderFlags, renderSourcesPage, FlagRow, formValues, actions, settingsState, runAction, load, api, ApiError };
+    module.exports = { onboardingSteps, SourceStatus, tokenState, TokenLine, renderGettingStarted, SetupCard, renderSidebar, pageFromHash, pageLabel, RELEASE_VIEWS, repoBadge, initials, renderGeneral, AuditEvents, AUDIT_EVENT_LABELS, OidcFields, oidcOf, renderMembers, renderPdi, renderDangerZone, renderGitHub, renderJira, renderFlags, renderSourcesPage, FlagRow, formValues, actions, settingsState, runAction, load, api, ApiError };
 } else if (SETTINGS_TENANT_ID) {
     initSettings();
 }

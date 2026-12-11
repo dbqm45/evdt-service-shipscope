@@ -31,12 +31,18 @@ function SprintTag({ sprint }){
     return html`<span class="sprint-tag" title="Jira sprint">${sprint}</span>`;
 }
 
-/** Environment-status pill ("Released", "Deployed (hidden)", …); `title` is the plain-English tooltip. */
-/** A status pill; `alert` (an "FE on, BE off" warning) outlines it in red with a warning icon. */
+/** The suite's state of a status pill class: released = ok, code deployed = progress, partial = waiting, held back by a
+ *  dependency = problem, not deployed = neutral. */
+const PILL_STATE = Object.freeze({ 'st-released': 'ok', 'st-deployed': 'progress', 'st-partial': 'waiting', 'st-dependency': 'problem', 'st-none': 'neutral' });
+
+/** Environment-status pill ("Released", "Deployed (hidden)", …): the state's icon and its word (rule 3 of the suite's
+ *  look), `title` the plain-English tooltip; `alert` (an "FE on, BE off" warning) outlines it in red with a warning
+ *  icon. */
 function StatusPill({ cls, label, title, alert = false }){
+    const icon = STATE_ICONS[PILL_STATE[cls] || 'neutral'];
     return alert
-        ? html`<span class="status-pill ${cls} status-pill-alert" title="${title}">${label}${ICONS.warn}</span>`
-        : html`<span class="status-pill ${cls}" title="${title}">${label}</span>`;
+        ? html`<span class="status-pill ${cls} status-pill-alert" title="${title}">${icon}${label}${ICONS.warn}</span>`
+        : html`<span class="status-pill ${cls}" title="${title}">${icon}${label}</span>`;
 }
 
 function StatusDot({ status }){

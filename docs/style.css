@@ -1,8 +1,10 @@
-/* The suite's look (dbqm45/pdi docs/plan-redesign-suity.md, step S1): the pinned design tokens (docs/design/, never
-   edited here; scripts/sync-design.js) come first, and ShipScope's own variable names below only point at them, so
+/* The suite's look (dbqm45/pdi docs/plan-redesign-suity.md, steps S1 and S2): the pinned design tokens and the shared
+   dis-* components (docs/design/, never edited here; scripts/sync-design.js) come first, and ShipScope's own variable
+   names below only point at them, so
    the rules further down keep their names. --muted, --ok and --font-mono are the tokens' own. Light only. The import
    and the font are relative to this file, so they resolve under /t/<tenantId>/, /ui/ and file:// alike. */
 @import url("design/tokens.css");
+@import url("design/components.css");
 @font-face { font-family: Inter; font-style: normal; font-weight: 100 900; font-display: swap; src: url("design/fonts/inter-latin.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: Inter; font-style: normal; font-weight: 100 900; font-display: swap; src: url("design/fonts/inter-latin-ext.woff2") format("woff2");
@@ -63,23 +65,32 @@
 * { box-sizing: border-box; }
 html { font-size: 12px; }
 body { margin:0; background:var(--bg); color:var(--text); font-family:var(--font-ui); font-size:12px; line-height:1.45; -webkit-font-smoothing:antialiased; }
+/* The views were drawn on a 12px base; the shell's own parts (menu, top bar) set their sizes from the tokens. */
+body.dis-app { font-size:12px; line-height:1.45; }
 .mono { font-family:var(--font-mono); }
 .wrap { max-width:1220px; margin:0 auto; padding:28px 20px 60px; }
-.settings-link { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; color:var(--muted); text-decoration:none; transition:color 0.15s ease; }
-.settings-link:hover { color:var(--text); }
-.settings-link:focus-visible { color:var(--text); outline:2px solid var(--brand-accent); outline-offset:-2px; border-radius:4px; }
-.settings-link[hidden] { display:none; }
-/* The suite's app switcher (app-switcher.js): the button is ShipScope's, the popover the suite's (/ui/suite-menu.css,
-   its tokens scoped to .dis-switcher), always light, in the suite's type. */
+/* The suite's app switcher (app-switcher.js): the button is ShipScope's, the popover the suite's dis-switcher. */
 .suite-apps[hidden] { display:none; }
 .suite-apps-button { cursor:pointer; border-radius:6px; }
 .suite-apps-menu[open] > .suite-apps-button { color:var(--text); }
 .suite-apps .dis-switcher { color:var(--ink); font-family:var(--font-sans); font-size:14px; text-align:left; }
+
+/* ---- The suite's shell (S2): dis-shell / dis-sidebar / dis-page from components.css. The dashboard's views are wider
+   than a form page, so its content takes the card's whole width. A dis-snav is display:flex, so `hidden` needs a rule. */
+.app-content { max-width:none; }
+.dis-snav[hidden], .dis-sidebar__rule[hidden], .dis-sidebar__group[hidden] { display:none; }
+/* A sidebar taller than the window scrolls (components.css) instead of squeezing its groups and its rule to nothing. */
+.dis-sidebar > *, .dis-menu > * { flex-shrink:0; }
+.dis-topbar .status-badge { height:28px; padding:0 12px; }
+.view-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:24px; }
+.view-title { margin:0; }
+.view-controls { display:flex; align-items:center; gap:10px; }
 .setup-banner { margin:0 0 16px; padding:10px 14px; border:1px solid var(--run); border-radius:8px; font-size:13px; color:var(--text); }
 .setup-banner a { color:var(--run); font-weight:600; text-decoration:none; }
 .setup-banner a:hover, .setup-banner a:focus-visible { text-decoration:underline; }
 .setup-banner[hidden] { display:none; }
-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; flex-wrap:wrap; gap:10px; padding-bottom:16px; border-bottom:1px solid transparent; }
+/* The pages outside the shell (start, invite) keep their own header. */
+.wrap > header { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; flex-wrap:wrap; gap:10px; padding-bottom:16px; border-bottom:1px solid transparent; }
 .brand { display:flex; align-items:center; gap:11px; }
 .mark { width:36px; height:36px; box-sizing:border-box; border-radius:10px; flex:none; background:var(--brand-tile-bg); border:1px solid var(--brand-tile-border); color:var(--brand-accent); display:flex; align-items:center; justify-content:center; }
 .mark svg { width:18px; height:18px; display:block; }
@@ -100,22 +111,6 @@ header { display:flex; align-items:center; justify-content:space-between; margin
 .status-badge.fallback #statusBadgeLabel { color:var(--run); }
 .status-badge-time { color:var(--nd-fg-3); font-size:10px; font-family:var(--font-mono); }
 
-/* Underlined tabs: the row carries a hairline bottom border, and the active tab draws a 2px accent bar
-   over it (margin-bottom:-1px so the bar replaces the border instead of stacking on it). */
-.tabs-row { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:40px; flex-wrap:wrap; border-bottom:1px solid var(--border); }
-.tabs { display:inline-flex; gap:24px; max-width:100%; overflow-x:auto; scrollbar-width:none; }
-@media (max-width:640px) { .tabs { gap:16px; } }
-/* Groups the PI and Sprint scope controls together on the right of the tabs row — both narrow "what
-   data is loaded" top-down (PI, then Sprint within it), so they read as one cascading control, not two
-   unrelated ones; the Sprint control immediately affects the summary tiles/table rendered below, which is
-   easier to read when it sits above them instead of buried in the ordinary Type/Priority/date filter row. */
-.tabs-row-right { display:flex; align-items:center; gap:10px; }
-.tab { display:inline-flex; align-items:center; gap:8px; padding:12px 2px; margin-bottom:-1px; background:none; border:0; border-bottom:2px solid transparent; font-size:14px; font-family:var(--font-sans); font-weight:400; color:var(--muted); cursor:pointer; transition:color 0.15s ease, border-color 0.15s ease; }
-.tab-icon { flex:none; }
-.tab-badge { padding:1px 6px; font-size:10px; font-family:var(--font-mono); color:var(--muted); background:var(--panel-2); border:1px solid var(--border); border-radius:5px; }
-.tab.active { color:var(--text); border-bottom-color:var(--brand-accent); }
-.tab:focus-visible { outline:2px solid var(--brand-accent); outline-offset:-2px; border-radius:4px; }
-.tab:not(.active):hover { color:var(--text); }
 .view { display:none; } .view.active { display:block; }
 
 /* =========================================================================================
@@ -295,29 +290,25 @@ header { display:flex; align-items:center; justify-content:space-between; margin
 
 .wi-type { font-size:var(--text-xs); font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--nd-fg-2); border:1px solid var(--nd-tag-border); border-radius:5px; padding:1px 6px; font-family:var(--font-ui); }
 
-/* A coloured dot + neutral label, no filled background. */
+/* The state's icon and its word (the suite's StatusPill, rule 3: never a colour or a dot alone). */
 .status-pill { display:inline-flex; align-items:center; gap:6px; padding:5px 9px; box-sizing:border-box; border-radius:999px; border:1px solid transparent; font:500 10px/1 var(--font-ui); white-space:nowrap; }
-.status-pill::before { content:''; width:6px; height:6px; box-sizing:border-box; border-radius:999px; border:1.5px solid currentColor; background:currentColor; flex:none; }
+.status-pill > svg:first-child { flex:none; }
 /* .st-released reuses --nd-released, which is deliberately kept equal to --nd-ok (same green as the
    Technical view's success indicators) rather than the lighter #3DD68C some other mockups show —
    the two greens were unified on request, so the bg/border rgba below are re-derived from --nd-ok's
    own rgb(34,197,94) instead of 61,214,140 to stay consistent with it. */
 .st-released { color:var(--nd-released); background:var(--st-released-bg); border-color:var(--st-released-border); }
 .st-deployed { color:var(--nd-code-text); background:var(--st-deployed-bg); border-color:var(--st-deployed-border); }
-.st-deployed::before { background:var(--nd-code); border-color:var(--nd-code); }
 .st-partial { color:var(--nd-warn-text); background:var(--st-partial-bg); border-color:var(--st-partial-border); }
-.st-partial::before { background:var(--nd-warn); border-color:var(--nd-warn); }
 /* "FE on, BE off" (ADR-003): the status stays, outlined in red with a warning icon. */
 .status-pill-alert { border-color:var(--blocked); box-shadow:0 0 0 1px var(--blocked); }
-.status-pill-alert svg { color:var(--blocked); flex:none; }
+.status-pill-alert > svg:last-child { color:var(--blocked); flex:none; }
 .breakdown-alert, .breakdown-alert span { color:var(--blocked); }
 .st-dependency { color:var(--nd-dependency-text); background:var(--st-dependency-bg); border-color:var(--st-dependency-border); }
-.st-dependency::before { background:var(--nd-dependency); border-color:var(--nd-dependency); }
 .st-none { color:var(--nd-st-none-fg); background:transparent; border-color:var(--nd-st-none-border); }
-.st-none::before { background:transparent; border-color:var(--nd-st-none-dot-border); }
 .status-date { color:var(--nd-status-date); font-size:var(--text-sm); margin-top:3px; padding-left:2px; }
 
-.table-legend { display:flex; gap:16px; flex-wrap:wrap; justify-content:flex-start; font-size:var(--text-sm); color:var(--nd-fg-3); font-family:var(--font-ui); margin:0; padding:0 0 1rem 0; }
+.table-legend { display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:flex-start; font-size:var(--text-sm); color:var(--nd-fg-3); font-family:var(--font-ui); margin:0; padding:0 0 1rem 0; }
 
 /* Technical view's own legend, next to the matrix — explains the two `.drift-note` variants in general
    terms (not tied to one past deployment, since deployments.json is trimmed and that specific record
@@ -326,20 +317,11 @@ header { display:flex; align-items:center; justify-content:space-between; margin
 .drift-legend { display:none; /* hidden — the drift modal explains each note; restore with display:flex */ gap:16px; flex-wrap:wrap; align-items:center; font-size:var(--text-sm); color:var(--nd-fg-3); font-family:var(--font-ui); margin:0; padding:0 0 10px 0; }
 .drift-legend span { display:inline-flex; align-items:center; gap:4px; cursor:help; }
 .drift-legend svg { color:var(--nd-warn); flex:none; }
-.legend-dot { display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:5px; vertical-align:middle; }
-.legend-dot.st-none { background:var(--nd-tree-line); opacity:1; border:none; }
-.legend-dot.st-deployed { background:var(--nd-code); border:none; }
-.legend-dot.st-released { background:var(--nd-released); border:none; }
-.legend-dot.st-partial { background:var(--nd-warn); border:none; }
-.legend-dot.st-dependency { background:var(--nd-dependency); border:none; }
 
-.cols { display:grid; grid-template-columns:1.6fr 1fr; gap:16px; }
-@media (max-width:860px) { .cols { grid-template-columns:1fr; } }
-.cols .panel { display:flex; flex-direction:column; }
-.cols .panel-body { flex:1; }
+/* Environments: the flags panel below the matrix. */
+.flags-section { margin-top:20px; }
 
-/* Insights tab only — two equal-width chart panels side by side (unlike .cols' 1.6fr/1fr split, tailored
-   for the Technical view's deploy-history/flags pairing). */
+/* Flow metrics (Insights) only — two equal-width chart panels side by side. */
 .insights-cols { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
 @media (max-width:860px) { .insights-cols { grid-template-columns:1fr; } }
 /* .panel/.panel-head/.panel-body serve the Feature flags panel, Insights, Release Notes and the server's
@@ -376,7 +358,7 @@ select option { background:var(--panel-2); color:var(--text); padding:6px 12px; 
 .dh-title-wrap { display:flex; align-items:baseline; gap:8px; }
 .dh-title { font-size:var(--text-lg); font-weight:700; margin:0; color:var(--nd-fg-1); }
 .dh-controls { display:flex; align-items:center; gap:8px; }
-.dh-body { flex:1; overflow-y:auto; max-height:480px; }
+.dh-body { flex:1; overflow-y:auto; max-height:calc(100vh - 230px); }
 /* position:sticky (not fixed/JS) — a plain block sibling of the .deploy-item/.flag-added-item rows it
    groups, inside the scrolling .dh-body. Each day head sticks to the top until the next one scrolls
    up and takes over, which is the native behavior of sticky siblings inside one scroll container —

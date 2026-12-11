@@ -369,7 +369,7 @@ function renderRollbackDriftChart(){
 
     const max = Math.max(...months.map(m => Math.max(m.rollback, m.drift)), 1);
     const cols = months.map(m => ColumnChartColumn({
-        label: m.date.toLocaleDateString('en-US', { month: 'short', year: '2-digit' }),
+        label: m.date.toLocaleDateString(DATE_LOCALE, { month: 'short', year: '2-digit' }),
         bars: [
             { cls: 'seg-rollback', height: m.rollback ? Math.max(m.rollback / max * 100, 4) : 0, title: `Rollbacks: ${m.rollback}` },
             { cls: 'seg-drift', height: m.drift ? Math.max(m.drift / max * 100, 4) : 0, title: `Drift: ${m.drift}` },
