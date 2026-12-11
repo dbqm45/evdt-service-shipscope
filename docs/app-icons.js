@@ -28,15 +28,14 @@ const ICONS = Object.freeze({
  *  same environment always shows the same bar count. */
 const ENV_BAR_COUNT = { test: 1, qa: 2, prod: 3 };
 
-/** Builds the 3-bar environment icon with `activeCount` bars lit. Lit bars are always literal white
- *  (#ECEEF1), empty bars always #33373D — per design, the bars never take on the surrounding
- *  badge/text color, unlike every other icon in ICONS above. */
+/** Builds the 3-bar environment icon with `activeCount` bars lit. Lit bars are `.bar-on`, empty ones `.bar-off`;
+ *  style.css colours them (the text colour and a neutral line on a light card, inverted inside `.env-badge`). */
 function barsIcon(activeCount){
     const bars = [{ x: 0, y: 8, h: 8 }, { x: 7, y: 4, h: 12 }, { x: 14, y: 0, h: 16 }];
     const rects = bars.map((b, i) => {
         const lit = i < activeCount;
 
-        return `<rect x="${b.x}" y="${b.y}" width="4" height="${b.h}" rx="2" fill="${lit ? '#ECEEF1' : '#33373D'}"/>`;
+        return `<rect x="${b.x}" y="${b.y}" width="4" height="${b.h}" rx="2" class="${lit ? 'bar-on' : 'bar-off'}"/>`;
     }).join('');
 
     return raw(`<svg class="stage-icon" width="18" height="16" viewBox="0 0 18 16" aria-hidden="true">${rects}</svg>`);
@@ -46,7 +45,7 @@ function barsIcon(activeCount){
  *  lit-bar rule, just the badge's own proportions). */
 function envBadgeIcon(activeCount){
     const bars = [{ x: 0, y: 6, h: 6 }, { x: 5, y: 3, h: 9 }, { x: 10, y: 0, h: 12 }];
-    const rects = bars.map((b, i) => `<rect x="${b.x}" y="${b.y}" width="3" height="${b.h}" rx="1" fill="${i < activeCount ? '#ECEEF1' : '#33373D'}"/>`).join('');
+    const rects = bars.map((b, i) => `<rect x="${b.x}" y="${b.y}" width="3" height="${b.h}" rx="1" class="${i < activeCount ? 'bar-on' : 'bar-off'}"/>`).join('');
 
     return raw(`<svg width="13" height="12" viewBox="0 0 13 12" aria-hidden="true">${rects}</svg>`);
 }

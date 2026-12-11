@@ -5,28 +5,6 @@ const ISSUE_TYPE = Object.freeze({ EPIC: 'Epic', STORY: 'Story', TASK: 'Task', B
 // What issueStatusForEnv() reports for one issue on one environment (`.level`).
 const RELEASE_LEVEL = Object.freeze({ NONE: 'none', DEPLOYED: 'deployed', DEPLOYED_CODE_ONLY: 'deployed_code_only', PARTIAL: 'partial', RELEASED: 'released' });
 
-/** Light/dark toggle. Dark is the default — index.html's inline head script already applies a stored
- *  'light' preference before first paint, so this only has to wire up the button and persist a change. */
-const THEME_STORAGE_KEY = 'shipscope-theme';
-
-function initTheme() {
-    const btn = document.getElementById('themeToggle');
-
-    btn.onclick = () => {
-        const next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
-
-        document.documentElement.setAttribute('data-theme', next);
-        btn.title = next === 'light' ? 'Switch to dark theme' : 'Switch to light theme';
-        btn.setAttribute('aria-label', btn.title);
-        try { localStorage.setItem(THEME_STORAGE_KEY, next); } catch (e) {}
-    };
-
-    btn.title = document.documentElement.getAttribute('data-theme') === 'light' ? 'Switch to dark theme' : 'Switch to light theme';
-    btn.setAttribute('aria-label', btn.title);
-}
-
-initTheme();
-
 // Which tab is active on load — set to 'product' to restore docs/index.html's own default (its `.tab.active`
 // class on the Product view tab).
 const DEFAULT_VIEW = 'tech';

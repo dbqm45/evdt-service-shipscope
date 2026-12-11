@@ -1,4 +1,4 @@
-const { loadDashboardAssets, loadUiAssets, loadSuiteMenuAssets, ASSET_PATTERN } = require('../lib/dashboard-assets');
+const { loadDashboardAssets, loadUiAssets, loadSuiteMenuAssets, loadDesignAssets, ASSET_PATTERN, FONT_PATTERN } = require('../lib/dashboard-assets');
 const { getSettings } = require('../lib/deployments');
 const { buildDashboardData } = require('../lib/dashboard-data');
 const { listPiIssues } = require('../lib/jira-sync');
@@ -71,6 +71,20 @@ function registerDashboardRoutes(app, ctx) {
         await assertMemberOf(request.params.tenantId, request.user.id);
         return sendUi(reply, 'settings.html');
     });
+    // The suite's tokens and font, which style.css loads relative to itself (lib/dashboard-assets.js loadDesignAssets()).
+    const design = loadDesignAssets(dashboardDir);
+    const sendDesign = (reply, name) => {
+        const asset = design.get(name);
+        if (!asset) return reply.code(404).send({ error: 'Not found' });
+        return reply.headers({ ...DASHBOARD_HEADERS, 'content-type': asset.type }).send(asset.body);
+    };
+    const fontParams = { type: 'object', required: ['font'], properties: { font: { type: 'string', pattern: FONT_PATTERN.source } } };
+    app.get('/ui/design/tokens.css', async (request, reply) => sendDesign(reply, 'tokens.css'));
+    app.get('/ui/design/fonts/:font', { schema: { params: fontParams } }, async (request, reply) => sendDesign(reply, `fonts/${request.params.font}`));
+    app.get('/t/:tenantId/design/tokens.css', { schema: { params: tenantParams } }, async (request, reply) => sendDesign(reply, 'tokens.css'));
+    app.get('/t/:tenantId/design/fonts/:font', {
+        schema: { params: { type: 'object', required: ['tenantId', 'font'], properties: { tenantId: UUID_PARAM, font: fontParams.properties.font } } },
+    }, async (request, reply) => sendDesign(reply, `fonts/${request.params.font}`));
     app.get('/ui/:asset', {
         schema: { params: { type: 'object', required: ['asset'], properties: { asset: { type: 'string', pattern: '^[a-z-]+\\.(js|css|svg)$' } } } },
     }, async (request, reply) => {

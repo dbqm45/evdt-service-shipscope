@@ -1,119 +1,66 @@
+/* The suite's look (dbqm45/pdi docs/plan-redesign-suity.md, step S1): the pinned design tokens (docs/design/, never
+   edited here; scripts/sync-design.js) come first, and ShipScope's own variable names below only point at them, so
+   the rules further down keep their names. --muted, --ok and --font-mono are the tokens' own. Light only. The import
+   and the font are relative to this file, so they resolve under /t/<tenantId>/, /ui/ and file:// alike. */
+@import url("design/tokens.css");
+@font-face { font-family: Inter; font-style: normal; font-weight: 100 900; font-display: swap; src: url("design/fonts/inter-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: Inter; font-style: normal; font-weight: 100 900; font-display: swap; src: url("design/fonts/inter-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 :root {
-    --bg: #0A0A0B; --panel: #17171A; --panel-2: #1E1E22; --panel-3: #26262B; --border: #2A2A2F;
-    --text: #F2F2F3; --muted: #8B8B92;
-    --mono: 'SFMono-Regular', 'JetBrains Mono', Consolas, monospace;
-    --ok: #3ECF7E; --fail: #FF6B6B; --run: #F5A93A; --rollback: #B893F5; --blocked: #FF6B6B;
-    --accent-blue: #5B9DF9;
-    --border-soft: #202024;
+    --bg: var(--canvas); --panel: var(--card); --panel-2: var(--frame); --panel-3: var(--nav-active); --border: var(--line);
+    --text: var(--ink);
+    --mono: var(--font-mono);
+    --fail: var(--problem); --run: var(--waiting); --rollback: var(--violet-ink); --blocked: var(--problem);
+    --accent-blue: var(--progress-dot);
+    --border-soft: var(--line-soft);
 
-    /* ---- New design system ("12px base") — Technical view + Product view (PI) only. Namespaced
-       --nd-* on purpose: the legacy tokens above are still read by the Feature flags panel, Release
-       Notes, Insights and parts of the header, which this migration must not visually change, so their
-       *values* stay untouched — only new names are added here. */
-    /* Scaled proportionally off --text-lg: 13/14 (~0.929×) of the previous 9/10/11/12/14/15/26 scale. */
+    /* ---- The "12px base" scale of Technical view and Product view (PI); --nd-* names kept from that migration. */
+    /* Scaled proportionally off --text-lg: 13/14 (~0.929x) of the previous 9/10/11/12/14/15/26 scale. */
     --text-xs: 8px; --text-sm: 9px; --text-base: 10px; --text-md: 11px; --text-lg: 13px; --text-xl: 14px; --text-kpi: 24px;
-    /* Independent of the scale above — set once as a fixed value for work-item titles (epic + child/
-       ungrouped, via .wi-title), not meant to move if --text-lg is retuned later. */
+    /* Independent of the scale above: work-item titles (epic + child/ungrouped, via .wi-title). */
     --text-title: 13px;
-    --nd-fg-1: #F1F3F5; --nd-fg-2: #C9CDD2; --nd-fg-3: #9AA0A6; --nd-fg-4: #6F757C;
-    --nd-bg-page: #0B0C0E; --nd-bg-card: #121417; --nd-bg-row: #181B1E; --nd-bg-raised: #1A1D22; --nd-bg-sunken: #0D0F11; --nd-badge-muted: #1A1D21;
-    --nd-border: #25282C; --nd-border-soft: #1E2125; --nd-border-strong: #2B2E33; --nd-border-hi: #33373D;
-    --nd-ok: #22C55E; --nd-released: #22C55E; --nd-code: #5AB0FF; --nd-code-text: #6CB8FF; --nd-warn: #F5A524; --nd-warn-text: #F5B544; --nd-dependency: #EF4444; --nd-dependency-text: #F87171; --nd-link: #60A5FA; --nd-track: #3A3F47;
-    --font-ui: 'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-    --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --nd-fg-1: var(--ink); --nd-fg-2: var(--ink-2); --nd-fg-3: var(--muted); --nd-fg-4: var(--muted);
+    --nd-bg-page: var(--canvas); --nd-bg-card: var(--card); --nd-bg-row: var(--frame); --nd-bg-raised: var(--neutral-bg); --nd-bg-sunken: var(--nav-active); --nd-badge-muted: var(--neutral-bg);
+    --nd-border: var(--line); --nd-border-soft: var(--line-soft); --nd-border-strong: var(--neutral-line); --nd-border-hi: var(--neutral-dot);
+    --nd-ok: var(--ok); --nd-released: var(--ok); --nd-code: var(--progress-dot); --nd-code-text: var(--progress); --nd-warn: var(--waiting); --nd-warn-text: var(--waiting); --nd-dependency: var(--problem); --nd-dependency-text: var(--problem); --nd-link: var(--progress); --nd-track: var(--line);
+    --font-ui: var(--font-sans);
 
-    /* Brand tokens (header logo tile) */
-    --brand-accent: #B7AAFF; --brand-accent-hi: #D6CFFF;
-    --brand-tile-bg: #1A1830; --brand-tile-border: #3A3466;
+    /* Brand (header logo tile): the suite's one accent. */
+    --brand-accent: var(--violet); --brand-accent-hi: var(--violet-ink);
+    --brand-tile-bg: var(--violet-soft); --brand-tile-border: var(--violet-line);
 
-    /* Tokens added during the "no hardcoded colors" refactor (see style.css header note) */
-    --status-badge-ok-border: rgba(63,185,80,0.3); --status-badge-warn-border: rgba(210,153,34,0.3);
-    --nd-bg-hover: #1D2024; --nd-avatar-bg: #23262B;
-    --nd-pi-card-bg: #16191D; --nd-pi-card-border: #3A3466;
-    --nd-pv-card-bg: #111316; --nd-pv-card-border: #1F2328;
-    --nd-row-border-soft: #16191D;
-    --nd-tag-border: #3A3E44; --nd-epic-title: #F4F5F7; --nd-child-title: #D5D8DC; --nd-tree-line: #2E333A;
-    --nd-breakdown-bg: rgba(255,255,255,0.015);
-    --nd-tag-neutral-fg: #bbb; --nd-tag-neutral-border: #555;
-    --nd-summary-card-border: #23262A;
-    --nd-row-divider: #1A1D21;
-    --nd-st-none-fg: #7B828C; --nd-st-none-border: #262A30; --nd-st-none-dot-border: #4A4F57;
-    --nd-status-date: #6B727C;
-    --nd-invert-hover: #fff;
-    --nd-wi-head-border: #1A1D22; --nd-wi-epic-border-top: #2A2E34;
+    --status-badge-ok-border: var(--ok-line); --status-badge-warn-border: var(--waiting-line);
+    --nd-bg-hover: var(--hover); --nd-avatar-bg: var(--nav-active);
+    --nd-pi-card-bg: var(--violet-soft); --nd-pi-card-border: var(--violet-line);
+    --nd-pv-card-bg: var(--frame); --nd-pv-card-border: var(--line);
+    --nd-row-border-soft: var(--line-soft);
+    --nd-tag-border: var(--neutral-line); --nd-epic-title: var(--ink); --nd-child-title: var(--ink-2); --nd-tree-line: var(--neutral-line);
+    --nd-breakdown-bg: var(--frame);
+    --nd-tag-neutral-fg: var(--ink-2); --nd-tag-neutral-border: var(--neutral-dot);
+    --nd-summary-card-border: var(--line);
+    --nd-row-divider: var(--line-soft);
+    --nd-st-none-fg: var(--muted); --nd-st-none-border: var(--neutral-line); --nd-st-none-dot-border: var(--neutral-dot);
+    --nd-status-date: var(--muted);
+    --nd-invert-hover: var(--ink);
+    --nd-wi-head-border: var(--line); --nd-wi-epic-border-top: var(--line);
 
-    /* Round 2 of the "no hardcoded colors" refactor: remaining rgba() tints in legacy-section selectors
-       (Feature flags panel, status/work-item tags, rollback/issue badges). Each is recomputed per theme
-       from the same base color already used for that token elsewhere (--fail/--rollback/--nd-ok/
-       --nd-code/--nd-dependency/--nd-warn/--nd-link's light vs dark hex), at the alpha the original
-       literal used — same approach as --status-badge-ok-border/-warn-border above. The two with no
-       existing base-color match (--rollback-badge-*, a slightly different purple than --rollback; and
-       --flag-off-bg) keep an identical value in both themes, same as their original literal already did. */
-    --comp-status-failed-shadow: rgba(255,107,107,0.25); --comp-status-rollback-shadow: rgba(184,147,245,0.25);
-    --flag-on-text-bg: rgba(34,197,94,.12); --flag-on-bg: rgba(63,185,80,0.15); --flag-off-bg: rgba(72,79,88,0.2);
-    --tag-status-done-border: rgba(34,197,94,.5); --tag-status-inprogress-border: rgba(90,176,255,.5);
-    --tag-status-blocked-border: rgba(239,68,68,.5); --tag-ghost-flag-border: rgba(245,165,36,.5);
-    --st-released-bg: rgba(34,197,94,.10); --st-released-border: rgba(34,197,94,.26);
-    --st-deployed-bg: rgba(90,176,255,.10); --st-deployed-border: rgba(90,176,255,.26);
-    --st-partial-bg: rgba(245,165,36,.10); --st-partial-border: rgba(245,165,36,.28);
-    --st-dependency-bg: rgba(239,68,68,.10); --st-dependency-border: rgba(239,68,68,.30);
-    --resolved-flag-on-border: rgba(34,197,94,.25);
-    --link-tint-xs: rgba(96,165,250,.04); --link-tint-sm: rgba(96,165,250,.08); --link-tint-md: rgba(96,165,250,.12); --link-border-md: rgba(96,165,250,.4);
-    --rollback-badge-bg: rgba(163,113,247,0.15); --rollback-badge-border: rgba(163,113,247,0.3);
-    --drift-modal-service-fg: #fff; --drift-modal-scope-bg: #222;
-}
-/* Light theme — same token names, light-palette values. Toggled via the data-theme attribute on <html>
-   (initTheme() in app-core.js, persisted to localStorage; dark is the default when unset — see index.html's inline
-   head script, which sets this before first paint to avoid a flash of the wrong theme). Only overrides
-   tokens; selectors below that use hardcoded hex instead of a token (dark-mode-tuned near-black
-   backgrounds / near-white text) get their own [data-theme="light"]-scoped override next to each one. */
-html[data-theme="light"] {
-    --bg: #F5F6F8; --panel: #FFFFFF; --panel-2: #EDEEF1; --panel-3: #E3E5E9; --border: #DCDFE3;
-    --text: #16181B; --muted: #666B73;
-    --ok: #198754; --fail: #D92D2D; --run: #B9790A; --rollback: #7C4FD6; --blocked: #D92D2D;
-    --accent-blue: #2563EB;
-    --border-soft: #E8EAED;
-    --nd-fg-1: #15171A; --nd-fg-2: #3C4046; --nd-fg-3: #666B73; --nd-fg-4: #868C94;
-    --nd-bg-page: #F5F6F8; --nd-bg-card: #FFFFFF; --nd-bg-row: #FAFBFC; --nd-bg-raised: #EDEEF1; --nd-bg-sunken: #E7E9EC; --nd-badge-muted: #EEF0F2;
-    --nd-border: #E1E4E8; --nd-border-soft: #ECEEF1; --nd-border-strong: #D2D6DB; --nd-border-hi: #C2C7CD;
-    --nd-ok: #198754; --nd-released: #198754; --nd-code: #1D7FD1; --nd-code-text: #1468B3; --nd-warn: #B9790A; --nd-warn-text: #93630A; --nd-dependency: #D92D2D; --nd-dependency-text: #C21E1E; --nd-link: #2563EB; --nd-track: #D2D6DB;
-    --brand-accent: #6E5BD6; --brand-accent-hi: #4F3EC4;
-    --brand-tile-bg: #ECE9FB; --brand-tile-border: #CFC6F2;
-
-    --status-badge-ok-border: rgba(25,135,84,0.3); --status-badge-warn-border: rgba(185,121,10,0.3);
-    --nd-bg-hover: #EEF0F2; --nd-avatar-bg: #E3E5E9;
-    --nd-pi-card-bg: #F3F1FC; --nd-pi-card-border: #CFC6F2;
-    --nd-pv-card-bg: #FAFBFC; --nd-pv-card-border: #E1E4E8;
-    --nd-row-border-soft: #ECEEF1;
-    --nd-tag-border: #D2D6DB; --nd-epic-title: #15171A; --nd-child-title: #2E3238; --nd-tree-line: #D2D6DB;
-    --nd-breakdown-bg: rgba(0,0,0,0.015);
-    --nd-tag-neutral-fg: #5C6066; --nd-tag-neutral-border: #9AA0A6;
-    --nd-summary-card-border: #E1E4E8;
-    --nd-row-divider: #ECEEF1;
-    --nd-st-none-fg: #767C85; --nd-st-none-border: #DCDFE3; --nd-st-none-dot-border: #AEB4BB;
-    --nd-status-date: #6B727C;
-    --nd-invert-hover: #000;
-    --nd-wi-head-border: #E1E4E8; --nd-wi-epic-border-top: #E1E4E8;
-
-    --comp-status-failed-shadow: rgba(217,45,45,0.25); --comp-status-rollback-shadow: rgba(124,79,214,0.25);
-    --flag-on-text-bg: rgba(25,135,84,.12); --flag-on-bg: rgba(25,135,84,0.15); --flag-off-bg: rgba(72,79,88,0.2);
-    --tag-status-done-border: rgba(25,135,84,.5); --tag-status-inprogress-border: rgba(29,127,209,.5);
-    --tag-status-blocked-border: rgba(217,45,45,.5); --tag-ghost-flag-border: rgba(185,121,10,.5);
-    --st-released-bg: rgba(25,135,84,.10); --st-released-border: rgba(25,135,84,.26);
-    --st-deployed-bg: rgba(29,127,209,.10); --st-deployed-border: rgba(29,127,209,.26);
-    --st-partial-bg: rgba(185,121,10,.10); --st-partial-border: rgba(185,121,10,.28);
-    --st-dependency-bg: rgba(217,45,45,.10); --st-dependency-border: rgba(217,45,45,.30);
-    --resolved-flag-on-border: rgba(25,135,84,.25);
-    --link-tint-xs: rgba(37,99,235,.04); --link-tint-sm: rgba(37,99,235,.08); --link-tint-md: rgba(37,99,235,.12); --link-border-md: rgba(37,99,235,.4);
-    --rollback-badge-bg: rgba(163,113,247,0.15); --rollback-badge-border: rgba(163,113,247,0.3);
-    --drift-modal-service-fg: #15171A; --drift-modal-scope-bg: #EDEEF1;
+    /* State tints: the five states' own surfaces and lines (ok, progress, waiting, problem, neutral). */
+    --comp-status-failed-shadow: color-mix(in srgb, var(--problem-dot) 25%, transparent); --comp-status-rollback-shadow: color-mix(in srgb, var(--violet) 25%, transparent);
+    --flag-on-text-bg: var(--ok-bg); --flag-on-bg: var(--ok-bg); --flag-off-bg: var(--neutral-bg);
+    --tag-status-done-border: var(--ok-line); --tag-status-inprogress-border: var(--progress-line);
+    --tag-status-blocked-border: var(--problem-line); --tag-ghost-flag-border: var(--waiting-line);
+    --st-released-bg: var(--ok-bg); --st-released-border: var(--ok-line);
+    --st-deployed-bg: var(--progress-bg); --st-deployed-border: var(--progress-line);
+    --st-partial-bg: var(--waiting-bg); --st-partial-border: var(--waiting-line);
+    --st-dependency-bg: var(--problem-bg); --st-dependency-border: var(--problem-line);
+    --resolved-flag-on-border: var(--ok-line);
+    --link-tint-xs: color-mix(in srgb, var(--progress-dot) 4%, transparent); --link-tint-sm: color-mix(in srgb, var(--progress-dot) 8%, transparent); --link-tint-md: color-mix(in srgb, var(--progress-dot) 12%, transparent); --link-border-md: var(--progress-line);
+    --rollback-badge-bg: var(--violet-soft); --rollback-badge-border: var(--violet-line);
+    --drift-modal-service-fg: var(--ink); --drift-modal-scope-bg: var(--neutral-bg);
     color-scheme: light;
 }
 * { box-sizing: border-box; }
-/* Tells the browser to theme native form controls (select's own option list, the date input's calendar
-   popup, scrollbars, ...) dark instead of the OS/browser light default — without it, those popups render
-   with a light background while still inheriting our light `color`, which makes their text unreadable. */
-:root { color-scheme: dark; }
 html { font-size: 12px; }
 body { margin:0; background:var(--bg); color:var(--text); font-family:var(--font-ui); font-size:12px; line-height:1.45; -webkit-font-smoothing:antialiased; }
 .mono { font-family:var(--font-mono); }
@@ -152,13 +99,6 @@ header { display:flex; align-items:center; justify-content:space-between; margin
 .status-badge.fallback .status-badge-dot { color:var(--run); }
 .status-badge.fallback #statusBadgeLabel { color:var(--run); }
 .status-badge-time { color:var(--nd-fg-3); font-size:10px; font-family:var(--font-mono); }
-/* Hidden for now (not ready to expose light/dark switching to users yet) — kept in markup/JS so it's a
-   one-line revert to re-enable, not a feature re-build. */
-.theme-toggle { display:none; }
-.theme-toggle:hover { color:var(--text); border-color:var(--nd-border-strong); }
-.theme-toggle-icon.icon-sun { display:none; }
-html[data-theme="light"] .theme-toggle-icon.icon-moon { display:none; }
-html[data-theme="light"] .theme-toggle-icon.icon-sun { display:inline-flex; }
 
 /* Underlined tabs: the row carries a hairline bottom border, and the active tab draws a 2px accent bar
    over it (margin-bottom:-1px so the bar replaces the border instead of stacking on it). */
@@ -170,11 +110,9 @@ html[data-theme="light"] .theme-toggle-icon.icon-sun { display:inline-flex; }
    unrelated ones; the Sprint control immediately affects the summary tiles/table rendered below, which is
    easier to read when it sits above them instead of buried in the ordinary Type/Priority/date filter row. */
 .tabs-row-right { display:flex; align-items:center; gap:10px; }
-/* Only font-size changes here (12px) — font-family stays pinned to the pre-migration stack so the
-   rest of the tabs' look doesn't shift just because body's font-family changed. */
-.tab { display:inline-flex; align-items:center; gap:8px; padding:12px 2px; margin-bottom:-1px; background:none; border:0; border-bottom:2px solid transparent; font-size:14px; font-family:-apple-system,"Inter","Segoe UI",sans-serif; font-weight:400; color:var(--muted); cursor:pointer; transition:color 0.15s ease, border-color 0.15s ease; }
+.tab { display:inline-flex; align-items:center; gap:8px; padding:12px 2px; margin-bottom:-1px; background:none; border:0; border-bottom:2px solid transparent; font-size:14px; font-family:var(--font-sans); font-weight:400; color:var(--muted); cursor:pointer; transition:color 0.15s ease, border-color 0.15s ease; }
 .tab-icon { flex:none; }
-.tab-badge { padding:1px 6px; font-size:10px; font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace; color:var(--muted); background:var(--panel-2); border:1px solid var(--border); border-radius:5px; }
+.tab-badge { padding:1px 6px; font-size:10px; font-family:var(--font-mono); color:var(--muted); background:var(--panel-2); border:1px solid var(--border); border-radius:5px; }
 .tab.active { color:var(--text); border-bottom-color:var(--brand-accent); }
 .tab:focus-visible { outline:2px solid var(--brand-accent); outline-offset:-2px; border-radius:4px; }
 .tab:not(.active):hover { color:var(--text); }
@@ -247,7 +185,7 @@ html[data-theme="light"] .theme-toggle-icon.icon-sun { display:inline-flex; }
 .drift-modal-close:hover { color:var(--nd-fg-1); }
 .app-tooltip { position:fixed; z-index:1000; max-width:320px; padding:8px 12px; border:1px solid var(--nd-border-strong); border-radius:8px; background:var(--nd-bg-card); color:var(--nd-fg-2); font-family:var(--font-ui); font-size:var(--text-base); line-height:1.5; white-space:pre-line; box-shadow:0 6px 20px rgba(0,0,0,.35); pointer-events:none; opacity:0; visibility:hidden; transition:opacity .12s; }
 .app-tooltip.show { opacity:1; visibility:visible; }
-.drift-modal::backdrop { background:rgba(0,0,0,.6); }
+.drift-modal::backdrop { background:color-mix(in srgb, var(--ink) 45%, transparent); }
 .drift-modal-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .drift-modal-head h3 svg { width:16px; height:16px; }
 .drift-modal-head h3 { margin:0 0 2rem; font-size:var(--text-title); color:var(--nd-warn); display:flex; align-items:center; gap:6px; }
@@ -288,12 +226,14 @@ html[data-theme="light"] .theme-toggle-icon.icon-sun { display:inline-flex; }
 .flag-row-highlight { background:var(--nd-bg-hover); }
 
 /* =========================================================================================
-   Shared: 3-bar environment "stage" icon. Filled bars are always literal white (#ECEEF1), empty
-   bars #33373D — the `barsIcon()` helper (app-core.js) renders this same markup everywhere an
-   environment is labelled (env panel headers, Deployment History env badges, Product view
-   column headers), so the colours are identical in every one of those places already.
+   Shared: 3-bar environment "stage" icon (`barsIcon()`/`envBadgeIcon()` in app-icons.js, and the Product view
+   column headers in index.html): lit bars take the text colour, empty ones a neutral line; inside the dark
+   `.env-badge` pill the empty ones are a muted grey so the lit ones still read.
    ========================================================================================= */
 .th-icon, .env-title svg, .stage-icon { flex:none; }
+.bar-on { fill:currentColor; }
+.bar-off { fill:var(--neutral-line); }
+.env-badge .bar-off { fill:var(--ink-2); }
 
 /* =========================================================================================
    Shared components used by both migrated views: Select, segmented control, outline
@@ -306,7 +246,7 @@ html[data-theme="light"] .theme-toggle-icon.icon-sun { display:inline-flex; }
 .ctrl-select-date { padding:0 2px 0 2px; }
 .ctrl-select:hover { border-color:var(--nd-border-hi); }
 .ctrl-select label { text-transform:uppercase; font-size:var(--text-base); color:var(--nd-fg-4); letter-spacing:.04em; margin:0; padding-left:6px; white-space:nowrap; }
-.ctrl-select select, .ctrl-select input[type="date"] { background:var(--nd-bg-card); color:var(--nd-fg-1); border:none; padding:7px 6px; font-family:var(--font-ui); color-scheme:dark; accent-color:var(--text); }
+.ctrl-select select, .ctrl-select input[type="date"] { background:var(--nd-bg-card); color:var(--nd-fg-1); border:none; padding:7px 6px; font-family:var(--font-ui); color-scheme:light; accent-color:var(--text); }
 .ctrl-select select { font-size:var(--text-md); }
 .ctrl-select input[type="date"] { font-size:var(--text-md); }
 .ctrl-select input[type="date"] { font-family:var(--font-mono); }
@@ -403,9 +343,9 @@ html[data-theme="light"] .theme-toggle-icon.icon-sun { display:inline-flex; }
 .insights-cols { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
 @media (max-width:860px) { .insights-cols { grid-template-columns:1fr; } }
 /* .panel/.panel-head/.panel-body serve the Feature flags panel, Insights, Release Notes and the server's
-   settings pages; they keep their own font (otherwise they'd inherit Geist/12px from body for any text that
+   settings pages; they keep their own font (otherwise they'd inherit the 12px body size for any text that
    doesn't set its own font-size/family). */
-.panel { background:var(--panel); border:1px solid var(--border); border-radius:10px; overflow:hidden; font-family:-apple-system,"Inter","Segoe UI",sans-serif; font-size:14px; }
+.panel { background:var(--panel); border:1px solid var(--border); border-radius:10px; overflow:hidden; font-family:var(--font-sans); font-size:14px; }
 .panel-head { padding:13px 16px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;}
 .panel-head h2 { font-size:var(--text-lg); margin:0; font-weight:650; }
 .panel-head-note { font-size:11px; font-weight:400; color:var(--run); margin-left:4px; text-transform:none; }
@@ -421,7 +361,7 @@ html[data-theme="light"] .theme-toggle-icon.icon-sun { display:inline-flex; }
    without this they'd sit flush against the panel edges. */
 #view-insights .panel-body { padding:1rem; }
 /* Same reasoning as .panel above: Release Notes and Insights keep their own font/size whatever body uses. */
-#view-notes, #view-insights { font-family:-apple-system,"Inter","Segoe UI",sans-serif; font-size:14px; }
+#view-notes, #view-insights { font-family:var(--font-sans); font-size:14px; }
 select, input { background:var(--panel-2); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:5px 8px; font-size:12px; }
 /* Chrome/Edge theme the option list from `color-scheme` above regardless; Firefox instead honors
    author styles on <option> directly, so this is a belt-and-suspenders fallback for it. */
@@ -458,15 +398,15 @@ select option { background:var(--panel-2); color:var(--text); padding:6px 12px; 
 /* Deployment History reuses the shared .version look but with fg-2 instead of the env-panel's fg-1. */
 .deploy-left .version { color:var(--nd-fg-2); }
 .deploy-right { display:flex; align-items:center; gap:8px; flex:none; }
-.version-arrow { color:#6b727c; margin:0 8px; display:inline-flex; align-items:center; vertical-align:middle; }
+.version-arrow { color:var(--muted); margin:0 8px; display:inline-flex; align-items:center; vertical-align:middle; }
 /* Environment names stay UPPERCASE deliberately, even though the shared "muted pill" look is
    otherwise Title case (Manual, Build-time (FE), ...) — env abbreviations read as labels, not words. */
 .manual-badge { display:inline-flex; align-items:center; gap:5px; font-family:var(--font-ui); font-size:var(--text-sm); font-weight:500; color:var(--nd-fg-3); background:var(--nd-badge-muted); border:1px solid var(--nd-border); border-radius:5px; height:24px; padding:0 9px; box-sizing:border-box; }
 .env-badge {
   display:inline-flex; align-items:center; gap:6px;
   height:24px; padding:0 9px; box-sizing:border-box;
-  background:#1A1D21; border:1px solid #33373D; border-radius:5px;
-  color:#FFFFFF; font-family:var(--font-ui); font-size:var(--text-sm); font-weight:500; letter-spacing:.04em;
+  background:var(--ink); border:1px solid var(--ink); border-radius:5px;
+  color:var(--card); font-family:var(--font-ui); font-size:var(--text-sm); font-weight:500; letter-spacing:.04em;
 }
 .env-badge svg { display:block; flex-shrink:0; width:10px; height:9px; }
 .rollback-badge { display:inline-flex; align-items:center; gap:4px; font-size:var(--text-sm); height:24px; padding:0 9px; box-sizing:border-box; border-radius:5px; background:var(--rollback-badge-bg); color:var(--rollback); border:1px solid var(--rollback-badge-border); }

@@ -73,9 +73,15 @@ localhost.
 - `scripts/` holds only tooling: the release scripts (`release.js`, `release-notes.js`, `check-commit-message.js`,
   `lib/conventional.js`, `lib/json-file.js`), the module-boundary check and `sync-design.js` (below).
 - `docs/design/` is a pinned copy of the suite's look (dbqm45/di-contract `design/`: tokens, `dis-*` components, the
-  applications' marks, the grid icon), never edited here: `scripts/design-pin.json` names the commit,
+  applications' marks, the grid icon, the Inter fonts), never edited here: `scripts/design-pin.json` names the commit,
   `node scripts/sync-design.js sync|check [--source DIR]` copies or compares it (`test/sync-design.test.js`; the Tests
-  workflow runs `check`). Today only the app switcher uses it (below).
+  workflow runs `check`). The look is the suite's, light only (S1 of the redesign): `docs/style.css` starts with
+  `@import url("design/tokens.css")` and Inter's `@font-face`, its `:root` maps ShipScope's variables onto the tokens
+  (no colour written out there) and never redefines the shared names `--muted`, `--ok`, `--font-mono`; no dark theme,
+  no theme switch and no font host. The server serves `tokens.css` and the two woff2 files (`DESIGN_FILES`,
+  `FONT_PATTERN` in `lib/dashboard-assets.js`) at `/ui/design/…` and `/t/<tenantId>/design/…`, so the CSP's
+  `font-src 'self'` holds; `style-src` keeps `'unsafe-inline'` until S4. The app switcher (below) also uses it.
+  Not yet: `GET /status` keeps its own inline style.
 - `server/` is a separate dependency boundary: its own `package.json`, `node_modules/` (gitignored) and `test/`.
   Root `npm test` never runs `server/test/`. Run `npm install && npm test` inside `server/` (real-Postgres tests need
   `TEST_DATABASE_URL`, see `server/README.md`).
@@ -628,7 +634,7 @@ returning `html`. Views compute data and call them; older view functions (`jiraS
 data goes through `ExternalLink`, which links only `isSafeHttpsUrl()` (absolute `https://`, no user info) and shows
 anything else as text. No inline `<script>` or `on…=` attributes anywhere (the pages' Content-Security-Policy blocks
 them): behaviour goes on data attributes handled in `initDelegatedHandlers()` (`data-stop-click`,
-`data-close-dialog`), the theme is applied by `docs/theme.js` (shared with the settings pages). Every `data-*`
+`data-close-dialog`). Every `data-*`
 the components write is listed with its reader in `test/app-handlers-contract.test.js`, which also clicks the real
 handlers and checks the drift button's attributes against `openDriftModal()`'s parameters.
 
