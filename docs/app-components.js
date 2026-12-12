@@ -158,16 +158,16 @@ function PiCard({ name, isCurrent, total, onProd, onProdPct }){
         ${isCurrent ? html`<span class="pv-pi-current-tag">current PI</span>` : ''}
       </div>
       <div class="pv-pi-bar">
-        ${onProd ? html`<div class="pv-pi-bar-seg" style="width:${onProdPct}%"></div>` : ''}
+        ${onProd ? html`<div class="pv-pi-bar-seg" data-w="${onProdPct}"></div>` : ''}
       </div>
       <div class="pv-pi-meta"><span><b>${total}</b> item${total === 1 ? '' : 's'}</span>${MetaDot()}<span><b>${onProd}/${total}</b> on prod</span></div>
     </div>`;
 }
 
-function StatusTile({ tileKey, label, color, value, percent }){
+function StatusTile({ tileKey, label, value, percent }){
     return html`
       <div class="pv-tile" data-tile-key="${tileKey}">
-        <div class="pv-tile-top"><span class="pv-tile-swatch" style="background:${color}"></span><span class="pv-tile-label">${label}</span></div>
+        <div class="pv-tile-top"><span class="pv-tile-swatch pv-tile-swatch--${tileKey}"></span><span class="pv-tile-label">${label}</span></div>
         <div class="pv-tile-bottom"><span class="pv-tile-value">${value}</span><span class="pv-tile-total">${percent}% of items</span></div>
       </div>`;
 }
@@ -202,10 +202,10 @@ function IssueBreakdown({ issueKey, rows, noFlagReason, dependency = null, uncer
           </tbody>
         </table>
         <div class="breakdown-hint">"Not found" means no successful deployment of that component carried a commit referencing ${issueKey} yet.</div>
-        ` : html`<div class="breakdown-row" style="justify-content:flex-start;">No flag linked to ${issueKey} — ${noFlagReason}</div>`}
+        ` : html`<div class="breakdown-row breakdown-row--note">No flag linked to ${issueKey} — ${noFlagReason}</div>`}
         ${mismatch.length ? html`<div class="breakdown-row breakdown-alert"><span>${ICONS.warn} Frontend on, backend off</span><span>${mismatch.join('; ')}</span></div>` : ''}
         ${uncertain.length ? html`<div class="breakdown-row"><span>Not sure</span><span>${uncertain.join('; ')} (Settings)</span></div>` : ''}
-        ${dependency ? html`<div class="breakdown-row"><span>Blocking dependency</span><span style="color:var(--blocked)">${dependency.note}</span></div>` : ''}
+        ${dependency ? html`<div class="breakdown-row"><span>Blocking dependency</span><span class="breakdown-blocked">${dependency.note}</span></div>` : ''}
     </div>`;
 }
 
@@ -223,7 +223,7 @@ function StatusCell({ pill, dateText }){
 function IssueRow({ rowClass, issueKey, href, title, type, badges, cells, breakdown = '' }){
     const titleHtml = title
         ? html`${title}`
-        : html`<span style="color:var(--nd-fg-4); font-style:italic; font-weight:400;">title unavailable (Jira access pending)</span>`;
+        : html`<span class="wi-title-missing">title unavailable (Jira access pending)</span>`;
 
     return html`
     <div class="wi-row ${rowClass}" data-key="${issueKey}">
@@ -257,7 +257,7 @@ function EpicProgress({ progress }){
 
     return html`
       <div class="wi-epic-progress${released > 0 && released < total ? ' wi-epic-partial' : ''}">
-        <div class="wi-epic-bar" title="${code} deployed, ${released} released, ${total - released - code} other"><div class="wi-epic-bar-fill wi-epic-bar-code" style="width:${((released + code) / total * 100).toFixed(1)}%"></div><div class="wi-epic-bar-fill wi-epic-bar-released" style="width:${(released / total * 100).toFixed(1)}%"></div></div>
+        <div class="wi-epic-bar" title="${code} deployed, ${released} released, ${total - released - code} other"><div class="wi-epic-bar-fill wi-epic-bar-code" data-w="${((released + code) / total * 100).toFixed(1)}"></div><div class="wi-epic-bar-fill wi-epic-bar-released" data-w="${(released / total * 100).toFixed(1)}"></div></div>
         <div class="wi-epic-progress-label"><b>${released}/${total}</b> released to prod</div>
       </div>`;
 }
@@ -618,7 +618,7 @@ function ChartLegend({ items }){
 }
 
 function BarSegment({ cls, widthPct, title }){
-    return html`<div class="bar-segment ${cls}" style="width:${widthPct.toFixed(1)}%" title="${title}"></div>`;
+    return html`<div class="bar-segment ${cls}" data-w="${widthPct.toFixed(1)}" title="${title}"></div>`;
 }
 
 /** Horizontal bar row: label, a track holding `segments`, and the value text on the right. */
@@ -636,7 +636,7 @@ function ColumnChartColumn({ label, bars }){
     return html`
       <div class="col-chart-col">
         <div class="col-chart-bars">
-          ${bars.map(b => html`<div class="col-bar ${b.cls}" style="height:${b.height}px" title="${b.title}"></div>`)}
+          ${bars.map(b => html`<div class="col-bar ${b.cls}" data-h="${b.height}" title="${b.title}"></div>`)}
         </div>
         <div class="col-chart-label">${label}</div>
       </div>`;

@@ -380,7 +380,7 @@ function SetupCard({ steps, hidden = false }){
     }
     return html`<div class="settings-setup">
         <div class="settings-setup-head"><strong>Setup</strong><span><b>${done}</b> of ${counted.length} done</span></div>
-        <div class="settings-progress" role="progressbar" aria-label="Setup progress" aria-valuemin="0" aria-valuemax="${counted.length}" aria-valuenow="${done}"><span style="width:${Math.round((done / counted.length) * 100)}%"></span></div>
+        <div class="settings-progress" role="progressbar" aria-label="Setup progress" aria-valuemin="0" aria-valuemax="${counted.length}" aria-valuenow="${done}"><span data-w="${Math.round((done / counted.length) * 100)}"></span></div>
         <ul>${open.map((st) => html`<li class="${st.state}">${st.title} — ${STEP_SHORT[`${st.id}.${st.state}`] || STATE_SHORT[st.state]}</li>`)}</ul>
         <a class="btn" href="#getting-started">View checklist</a>
     </div>`;
@@ -2203,6 +2203,10 @@ function wireEvents(root){
 
 async function initSettings(){
     const root = document.getElementById('settingsRoot');
+    // The setup card's progress bar takes its width from data-w (applySizes() in app-html.js; no style attribute).
+    if (typeof watchSizes === 'function') {
+        watchSizes(document.body);
+    }
     try {
         const [me, features] = await Promise.all([api('GET', '/me'), api('GET', '/api/features')]);
         settingsState.me = me;

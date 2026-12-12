@@ -33,6 +33,8 @@ const READERS = {
     'data-sprint-key': 'app-release-notes',
     'data-copy-notes': 'app-release-notes',
     'data-tile-key': null,
+    'data-w': 'app-html',
+    'data-h': 'app-html',
 };
 // "Show diff"'s attributes reach openDriftModal() through its dataset (without the data-drift-diff marker), not one by one.
 const DRIFT_ATTRS = ['data-env', 'data-behind', 'data-skipped', 'data-same-version', 'data-diff', 'data-cell-env', 'data-component'];

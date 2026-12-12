@@ -138,7 +138,8 @@ test('EpicProgress renders nothing but a placeholder without a rollup', () => {
 test('BarRow and BarSegment', () => {
     const seg = run(`BarSegment({ cls: 'seg-x', widthPct: 33.333, title: 't' })`);
 
-    assert.match(seg, /style="width:33.3%"/);
+    assert.match(seg, /data-w="33.3"/);
+    assert.doesNotMatch(seg, /style=/);
     assert.match(run(`BarRow({ label: 'L', valueText: 5, segments: BarSegment({ cls: 'c', widthPct: 10, title: 't' }) })`), /bar-row-count">5</);
 });
 

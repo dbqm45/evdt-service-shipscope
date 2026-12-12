@@ -153,7 +153,9 @@ test('end to end: subscribed, a baseline, a stage move and the MVP released are 
     assert.deepStrictEqual(await detect(), { events: 2, queued: 2 });
     assert.deepStrictEqual(await detect(), { events: 0, queued: 0 }, 'nothing new');
 
-    assert.deepStrictEqual(await deliver(), { delivered: 3, failed: 0, retried: 0 });
+    // A second ahead: the queued rows' next attempt is Postgres's now() (microseconds), the delivery compares with
+    // JavaScript's clock (milliseconds), so a delivery in the same millisecond would see them as not yet due.
+    assert.deepStrictEqual(await deliver(new Date(Date.now() + 1000)), { delivered: 3, failed: 0, retried: 0 });
     const bodies = received.map((r) => JSON.parse(r.body));
     assert.deepStrictEqual(bodies.map((b) => [b.type, b.payload.to_stage || b.payload.release]), [['release.stage_changed', '10%'], ['release.stage_changed', '100%'], ['feature.released', 'R1']]);
     assert.deepStrictEqual(bodies[2].payload.tasks, ['TSK-57', 'TSK-58']);
@@ -171,7 +173,7 @@ test('end to end: subscribed, a baseline, a stage move and the MVP released are 
     setAnswer(500);
     await flag('partial', 10);
     await detect();
-    const t0 = new Date();
+    const t0 = new Date(Date.now() + 1000); // a second ahead, as above
     assert.deepStrictEqual(await deliver(t0), { delivered: 0, failed: 0, retried: 1 });
     assert.deepStrictEqual(await deliver(t0), { delivered: 0, failed: 0, retried: 0 }, 'not before its next attempt');
     const [outbox] = await rows('SELECT attempts, next_attempt_at FROM event_outbox WHERE delivered_at IS NULL');

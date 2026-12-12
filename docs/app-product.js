@@ -13,14 +13,14 @@ function renderProductSummary(){
     const piCardHtml = PiCard({ name: targetPi && incrementLabel(targetPi), isCurrent: showCurrentTag, total, onProd, onProdPct: pct(onProd) });
 
     const tiles = [
-        { key: 'released', label: 'Released to PROD', color: 'var(--nd-released)', value: counts.released },
-        { key: 'code', label: 'Deployed to PROD (hidden)', color: 'var(--nd-code)', value: counts.code },
-        { key: 'partial', label: 'Partially on PROD', color: 'var(--nd-warn)', value: counts.partial },
-        { key: 'none', label: 'Not on PROD', color: 'var(--nd-fg-4)', value: counts.none },
+        { key: 'released', label: 'Released to PROD', value: counts.released },
+        { key: 'code', label: 'Deployed to PROD (hidden)', value: counts.code },
+        { key: 'partial', label: 'Partially on PROD', value: counts.partial },
+        { key: 'none', label: 'Not on PROD', value: counts.none },
     ];
 
     const tilesHtml = tiles.map(t => StatusTile({
-        tileKey: t.key, label: t.label, color: t.color, value: t.value,
+        tileKey: t.key, label: t.label, value: t.value,
         percent: total ? Math.round(t.value/total*100) : 0,
     }));
 

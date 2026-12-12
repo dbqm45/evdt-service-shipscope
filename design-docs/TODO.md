@@ -15,7 +15,8 @@ Brakuje:
 Układ w prawdziwej przeglądarce sprawdza od 2026-12-07 `browser-test.yml` (`browser-test/`, Playwright i Chromium, na
 PR-ach zmieniających `docs/`): wiersze macierzy wyrównane między kartami środowisk, listy flag przewijane razem,
 każda zakładka bez błędu skryptu i bez poziomego paska przy 1440 i 1024 px. Nie działa na `main` (job `verify` w
-`release.yml` go nie uruchamia) i nie sprawdza trybu API ani ustawień (`server/ui/`). Wersję Playwrighta
+`release.yml` go nie uruchamia). Od S4b sprawdza też dostępność i politykę CSP Ustawień i kreatora (`server/ui/`) na
+prawdziwym serwerze z Postgresem, ale dashboardu w trybie API (`/t/<id>/` z danymi z bazy) nadal nie. Wersję Playwrighta
 (`browser-test/package.json`) podbija się ręcznie, jak `actionlint`.
 
 ## Limit pamięci parsera plików flag znika przy fladze sterty w `NODE_OPTIONS`

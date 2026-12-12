@@ -234,9 +234,13 @@ function initTooltips(){
         if (text) {
             el.dataset.tip = text;
 
-            // An icon-only control (no text, no aria-label) was named by its title — keep it accessible.
+            // An icon-only control (no text, no aria-label) was named by its title — keep it accessible. A plain
+            // div or span may carry a name only with a role: an icon or a bar named by its title is an image.
             if (!el.hasAttribute('aria-label') && !(el.textContent || '').trim()) {
                 el.setAttribute('aria-label', text);
+                if (!el.hasAttribute('role') && /^(DIV|SPAN)$/.test(el.tagName || '')) {
+                    el.setAttribute('role', 'img');
+                }
             }
         } else {
             delete el.dataset.tip;
@@ -313,6 +317,7 @@ function initTooltips(){
 }
 
 async function init(){
+    watchSizes(document.body);
     initDelegatedHandlers();
     initTabs();
     initTooltips();
