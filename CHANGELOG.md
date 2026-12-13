@@ -7,6 +7,12 @@ dashboard, not a published package), so entries are grouped by date instead. See
 ShipScope is, `CLAUDE.md` for the technical reference, and `FAQ.md` for how specific numbers/badges are
 calculated.
 
+## [0.2.92] - 2026-12-13
+
+### Fixed
+
+- **SHP:** take the sidebar scroll fix from design pin f3ca912 (#166)
+
 ## [0.2.91] - 2026-12-11
 
 ### Added

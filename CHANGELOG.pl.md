@@ -7,6 +7,12 @@ dashboard, nie publikowany pakiet), dlatego wpisy są pogrupowane według dat. I
 ShipScope, znajdują się w `README.pl.md`, pełne techniczne odniesienie w `CLAUDE.md` (po angielsku), a
 wyjaśnienie sposobu liczenia poszczególnych wartości/badge'y w `FAQ.pl.md`.
 
+## [0.2.92] - 2026-12-13
+
+### Poprawione
+
+- **SHP:** take the sidebar scroll fix from design pin f3ca912 (#166)
+
 ## [0.2.91] - 2026-12-11
 
 ### Nowe
