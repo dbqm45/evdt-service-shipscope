@@ -147,6 +147,19 @@ test('events go out signed with the connection\'s own secret, not the workspace\
     assert.strictEqual(sent.headers['x-shipscope-signature'], sign(env.PDI_SHIPSCOPE_SIGNING_SECRET, sent.headers['x-shipscope-timestamp'], sent.body));
 });
 
+test('an event queued within the delivery run\'s millisecond is due: Postgres\'s microseconds against JavaScript\'s milliseconds', async (t) => {
+    const { as, alice, rows, pool, receiver, received, tenantId } = await setup(t);
+    await as(alice)('POST', '/pdi-connection', { receiverUrl: 'https://pdi.example.com' });
+    const [sub] = await rows('SELECT id FROM event_subscriptions');
+    const queue = (id, nextAttemptAt) => rows('INSERT INTO event_outbox (tenant_id, subscription_id, event, next_attempt_at) VALUES ($1, $2, $3, $4)',
+        [tenantId, sub.id, JSON.stringify({ id, type: 'feature.released', source: 'shipscope', occurred_at: '2026-10-30T12:00:00Z', contract_version: '0.4.0', payload: {} }), nextAttemptAt]);
+    await queue('same-millisecond', '2026-10-30T12:00:00.000999Z');
+    await queue('next-millisecond', '2026-10-30T12:00:00.001Z');
+    const now = new Date('2026-10-30T12:00:00.000Z');
+    assert.deepStrictEqual(await deliverEvents(pool, { encryptionKey: KEY, fetchImpl: receiver, now }), { delivered: 1, failed: 0, retried: 0 });
+    assert.deepStrictEqual(received.map((r) => JSON.parse(r.body).id), ['same-millisecond']);
+});
+
 test('disconnecting revokes the token and the subscription; the workspace can connect again', async (t) => {
     const { as, alice, bob, rows, service } = await setup(t);
     const { env } = (await as(alice)('POST', '/pdi-connection', { receiverUrl: 'https://pdi.example.com' })).json();
