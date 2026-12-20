@@ -7,6 +7,12 @@ dashboard, nie publikowany pakiet), dlatego wpisy są pogrupowane według dat. I
 ShipScope, znajdują się w `README.pl.md`, pełne techniczne odniesienie w `CLAUDE.md` (po angielsku), a
 wyjaśnienie sposobu liczenia poszczególnych wartości/badge'y w `FAQ.pl.md`.
 
+## [0.2.94] - 2026-12-20
+
+### Poprawione
+
+- **SHP:** deliver an outgoing event queued within the delivery run's millisecond (#163)
+
 ## [0.2.93] - 2026-12-13
 
 ### Poprawione

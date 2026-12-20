@@ -7,6 +7,12 @@ dashboard, not a published package), so entries are grouped by date instead. See
 ShipScope is, `CLAUDE.md` for the technical reference, and `FAQ.md` for how specific numbers/badges are
 calculated.
 
+## [0.2.94] - 2026-12-20
+
+### Fixed
+
+- **SHP:** deliver an outgoing event queued within the delivery run's millisecond (#163)
+
 ## [0.2.93] - 2026-12-13
 
 ### Fixed
