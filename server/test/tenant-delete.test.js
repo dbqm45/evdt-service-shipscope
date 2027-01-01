@@ -163,3 +163,70 @@ test('disconnecting Jira removes ShipScope\'s webhook on Atlassian\'s side too',
     assert.strictEqual((await ctx.as(alice)('DELETE', `/tenants/${acme}/jira`)).statusCode, 204);
     assert.deepStrictEqual(ctx.atlassian.webhookCalls.filter((c) => c.method === 'DELETE').map((c) => c.body), [{ webhookIds: [1000] }]);
 });
+
+test('deleting a suite organization (operator script): its workspace as the route does, its suite people without another workspace', async (t) => {
+    const ctx = await setup(t);
+    const { pool, app, atlassian } = ctx;
+    const { run } = require('../scripts/delete-organization');
+    const alice = await signIn(app, 'alice');
+    const carol = await signIn(app, 'carol');
+    const acme = await populatedTenant(ctx, alice, 'Acme', { jira: true });
+    const other = await populatedTenant(ctx, carol, 'Other');
+    await pool.query("UPDATE tenants SET suite_organization = 'acme' WHERE id = $1", [acme]);
+    await pool.query("UPDATE tenants SET suite_organization = 'globex' WHERE id = $1", [other]);
+    // Suite people (users.suite_sub): one only in Acme, one also in Other, one in no workspace at all.
+    const person = async (sub) => (await pool.query("INSERT INTO users (suite_sub, display_name) VALUES ($1, 'P') RETURNING id", [sub])).rows[0].id;
+    const only = await person('sub-only');
+    const both = await person('sub-both');
+    const none = await person('sub-none');
+    await pool.query("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (md5('s1'), $1, now() + interval '1 day')", [only]);
+    for (const [tenantId, userId] of [[acme, only], [acme, both], [other, both]]) {
+        await withScope(pool, { tenantId }, (c) => c.query("INSERT INTO memberships (tenant_id, user_id, role) VALUES ($1, $2, 'member')", [tenantId, userId]));
+    }
+    await pool.query("INSERT INTO sync_requests (source, external_key) VALUES ('jira-token', $1), ('endpoint-test', $1 || '/x'), ('jira-token', $2)", [acme, other]);
+    const before = await counts(pool, acme);
+    const otherBefore = await counts(pool, other);
+    const out = [];
+    const err = [];
+    const call = (argv, env = { SUITE_ORGANIZATION: 'home' }) => run({
+        argv, env, pool, atlassian: { ...ATLASSIAN, sealingKeys: null }, fetchImpl: (url, init) => atlassian.handler(url, init),
+        io: { out: (s) => out.push(s), err: (s) => err.push(s) },
+    });
+
+    for (const [argv, env, message] of [
+        [['home', '--dry-run'], undefined, /default organization/],
+        [['acme', '--dry-run'], {}, /SUITE_ORGANIZATION is not set/],
+        [['acme', '--confirm', 'acm'], undefined, /--confirm must repeat the alias/],
+        [['acme'], undefined, /usage/],
+        [['acme', '--dry-run', '--confirm', 'acme'], undefined, /usage/],
+        [['Acme', '--dry-run'], undefined, /lowercase/],
+    ]) {
+        err.length = 0;
+        assert.strictEqual(await call(argv, env), 2, argv.join(' '));
+        assert.match(err.join(''), message);
+    }
+
+    assert.strictEqual(await call(['acme', '--dry-run']), 0);
+    const dry = JSON.parse(out.pop());
+    assert.deepStrictEqual({ ...dry, rows: undefined }, { alias: 'acme', dryRun: true, workspaces: 1, rows: undefined, jiraWebhooks: 0, people: 1, peopleKept: 1 });
+    assert.deepStrictEqual(dry.rows, before);
+    assert.deepStrictEqual(await counts(pool, acme), before, 'a dry run deletes nothing');
+    assert.deepStrictEqual(atlassian.webhookCalls.filter((c) => c.method === 'DELETE'), []);
+
+    assert.strictEqual(await call(['acme', '--confirm', 'acme']), 0, err.join(''));
+    const done = JSON.parse(out.pop());
+    assert.deepStrictEqual({ ...done, rows: undefined }, { alias: 'acme', dryRun: false, workspaces: 1, rows: undefined, jiraWebhooks: 1, people: 1, peopleKept: 1 });
+    assert.deepStrictEqual(atlassian.webhookCalls.filter((c) => c.method === 'DELETE').map((c) => c.body), [{ webhookIds: [1000] }], 'the Jira webhook goes first');
+    assert.deepStrictEqual(Object.values(await counts(pool, acme)), TENANT_TABLES.map(() => 0));
+    assert.strictEqual((await pool.query('SELECT count(*)::int AS n FROM tenants WHERE id = $1', [acme])).rows[0].n, 0);
+    assert.deepStrictEqual(await counts(pool, other), otherBefore, 'another organization\'s workspace is untouched');
+    const users = (await pool.query('SELECT id FROM users WHERE suite_sub IS NOT NULL')).rows.map((r) => r.id).sort();
+    assert.deepStrictEqual(users, [both, none].sort(), 'the person only in Acme goes; one in another workspace and one never in Acme stay');
+    assert.strictEqual((await pool.query('SELECT count(*)::int AS n FROM sessions WHERE user_id = $1', [only])).rows[0].n, 0);
+    assert.strictEqual((await pool.query('SELECT count(*)::int AS n FROM users WHERE github_user_id IS NOT NULL')).rows[0].n, 2, 'GitHub accounts stay');
+    assert.deepStrictEqual((await pool.query('SELECT external_key FROM sync_requests ORDER BY 1')).rows.map((r) => r.external_key), [other]);
+
+    assert.strictEqual(await call(['acme', '--confirm', 'acme']), 0, 'again: nothing left, no error');
+    assert.deepStrictEqual({ ...JSON.parse(out.pop()), rows: undefined }, { alias: 'acme', dryRun: false, workspaces: 0, rows: undefined, jiraWebhooks: 0, people: 0, peopleKept: 0 });
+    assert.match(err.join(''), /nothing of acme was left/);
+});
