@@ -6,7 +6,7 @@ const path = require('node:path');
 const { validate } = require('../lib/json-schema-lite');
 const { createSuiteApps, CACHE_MS, FAILURE_CACHE_MS } = require('../lib/suite-apps');
 const { loadSuiteMarks } = require('../lib/dashboard-assets');
-const SCHEMA = require('../schemas/applications.v0.47.0.schema.json');
+const SCHEMA = require('../schemas/applications.v0.48.0.schema.json');
 
 const ISSUER = 'https://id.example.com/realms/suite';
 const SUITE = { issuer: ISSUER, clientId: 'di-release', clientSecret: 'dummy-suite-secret' };

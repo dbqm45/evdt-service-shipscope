@@ -1,5 +1,5 @@
 const { validate } = require('./json-schema-lite');
-const APPLICATIONS_SCHEMA = require('../schemas/applications.v0.47.0.schema.json');
+const APPLICATIONS_SCHEMA = require('../schemas/applications.v0.48.0.schema.json');
 
 // The app switcher's list (contract 0.38.0, dbqm45/di-contract contract/applications.schema.json): the suite's identity
 // service answers GET /api/suite/applications?organization=<alias>&sub=<person> to an application's service account
