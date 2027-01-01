@@ -7,6 +7,12 @@ dashboard, nie publikowany pakiet), dlatego wpisy są pogrupowane według dat. I
 ShipScope, znajdują się w `README.pl.md`, pełne techniczne odniesienie w `CLAUDE.md` (po angielsku), a
 wyjaśnienie sposobu liczenia poszczególnych wartości/badge'y w `FAQ.pl.md`.
 
+## [0.2.97] - 2027-01-01
+
+### Nowe
+
+- **server:** add operator script deleting a suite organization (#171)
+
 ## [0.2.96] - 2027-01-01
 
 ### Poprawione
