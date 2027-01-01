@@ -175,7 +175,10 @@ flag_values, flag_value_history, jira_connections, jira_boards, jira_pis, jira_i
 `lib/withscope-guard.js` (`server/test/withscope-guard.test.js`) fails on any `pool.query(...)` in `server/lib/`
 that names an RLS table. Every tenant table cascades from `tenants`; `DELETE /tenants/:tenantId` (admin, name typed
 back, `deleteTenant()`) relies on it, and `server/test/tenant-delete.test.js` checks every table in `RLS_TABLES` is
-emptied. `sync_requests` (webhook, dashboard-refresh and worker-request queue: `github`/`jira`/`flags`/`endpoint-test`/`jira-token`), `worker_status` (migration `020`) and `status_samples` (`035`) are the non-RLS tables; none holds
+emptied. So does the operator's deletion of a suite organization (step 2 of dbqm45/pdi docs/plan-usuwanie-organizacji.md,
+`lib/organization-removal.js`, `node server/scripts/delete-organization.js <alias> --dry-run | --confirm <alias>` in the
+worker's container): the workspace with that `suite_organization`, its Jira webhook first, no admin check, then its
+suite people (`users.suite_sub`) in no other workspace; refuses `SUITE_ORGANIZATION`; GitHub accounts stay. `sync_requests` (webhook, dashboard-refresh and worker-request queue: `github`/`jira`/`flags`/`endpoint-test`/`jira-token`), `worker_status` (migration `020`) and `status_samples` (`035`) are the non-RLS tables; none holds
 tenant data.
 
 **Logs and health.** Both services log JSON lines through `lib/log.js` (`createLogger()`, `LOG_LEVEL`; the web

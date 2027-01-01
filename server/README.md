@@ -633,6 +633,26 @@ docker compose up -d --build
   (`dbqm45/di-deploy`). Backups are the host's job (`KOPIE.pl.md`
   describes Render's; on one machine a daily `pg_dump` of `shipscope` off the machine).
 
+## Deleting a suite organization
+
+Only the suite's operator, from the command line (no route does), in the order of dbqm45/pdi
+`docs/plan-usuwanie-organizacji.md`: DI Identity's `org freeze <alias>` first (no sign-in carries the organization any
+more), then this, then DI Identity's `org delete <alias>`. In the worker's container, which alone opens sealed Jira
+tokens:
+
+```bash
+node server/scripts/delete-organization.js acme --dry-run          # counts only
+node server/scripts/delete-organization.js acme --confirm acme
+```
+
+It deletes the workspace whose `suite_organization` is the alias, as `DELETE /tenants/:tenantId` does (its Jira
+webhook on Atlassian's side first, best effort, then every table by the cascade from `tenants`), without the admin
+check, and then the people who signed in through the suite (`users.suite_sub`) and were its members, when no other
+workspace has them; their sessions go with them. GitHub accounts stay, and so does the GitHub App on GitHub:
+uninstalling it is the company's step. It prints one JSON line of counts (no names or data), refuses the default
+organization (`SUITE_ORGANIZATION` must be set) and may run again: once done it finds nothing left. Exit codes: 0 done,
+2 refused.
+
 ## Rotating TOKEN_ENCRYPTION_KEY
 
 The operator's guide to every key (what it protects, first setup, rotation, troubleshooting) is
